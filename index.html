@@ -174,7 +174,7 @@
     { v:'boleto', l:'Boleto avulso' }
   ];
   // so cadastro de contas fixas e cartoes (o controle do dia a dia agora e feito em outra plataforma)
-  var NAV_TABS = [['bills','Contas fixas'],['vencimentos','Vencimentos'],['cards','Cartões'],['settings','Ajustes']];
+  var NAV_TABS = [['bills','Vencimentos'],['cards','Cartões'],['settings','Ajustes']];
 
   function freshTxDraft(){ return { value:'', date: todayISO(), desc:'', category: '', forma: FORMAS[0], tipo:'saida', accountId:'', cardId:'', origemId:'', destinoId:'', installments:'1', invoiceCycleOverride:'', applyToFollowing:false }; }
   function freshBillDraft(){ return { name:'', natureza:'despesa', value:'', dueDay:'', tipoRecorrencia:'eterna', totalParcelas:'12', forma:'debito_automatico', cardId:'', accountId:'', startMonth:'', titular:'' }; }
@@ -348,7 +348,22 @@
     Object.keys(pm).forEach(function(k){ paidTotal += pm[k]; });
     return total - paidTotal;
   }
+  function invoicePaid(card, ck){ return !!(card.invoicePaid && card.invoicePaid[ck]); }
   function invoiceValue(card, ck){ var v = card.invoiceValues && card.invoiceValues[ck]; return (v === undefined || v === null || v === '') ? null : Number(v); }
+  function invoiceValueModalHTML(){
+    var html = '';
+    var ie = state.invoiceEdit, ieCard = ie ? state.cards.filter(function(x){ return x.id===ie.cardId; })[0] : null;
+    if(ieCard){
+      var ieVal = invoiceValue(ieCard, ie.ck);
+      html += modalHTML('invoice-value', 'Valor da fatura - '+ieCard.name,
+        '<form class="inline-form" data-form="invoice-value" style="background:none;border:none;padding:0;">'
+        + '<div class="settings-note" style="margin:0;">Fatura de '+monthLabel(ie.ck)+', vence em '+fmtDateObj(invoiceDueDate(ieCard, parseCycleKey(ie.ck)))+'.</div>'
+        + '<div><label>Valor (R$)</label><input type="number" step="0.01" min="0" name="value" id="invoice-value-input" value="'+(ieVal!==null?ieVal:'')+'" placeholder="Deixe vazio para apagar"></div>'
+        + '<div class="form-actions"><button type="button" class="btn btn-ghost" data-action="close-modal">Cancelar</button><button type="submit" class="btn btn-primary">Salvar</button></div></form>');
+    }
+    return html;
+  }
+
   // proximas faturas cujo vencimento ainda nao passou
   function proximasDatasCartao(card, n){
     var hoje = new Date(); hoje.setHours(0,0,0,0);
@@ -1245,24 +1260,16 @@
           + '<div class="list" style="margin-top:10px;">' + prox.map(function(p){
               var fechou = p.fecha.getTime() <= hojeCard.getTime();
               var val = invoiceValue(c, p.ck);
-              return '<div class="list-item" style="padding:8px 12px;"><div class="li-main"><div class="li-title" style="font-size:13px;">Fatura de '+monthLabel(p.ck)+(fechou?' <span class="tag">fechada</span>':'')+'</div>'
+              return '<div class="list-item" style="padding:8px 12px;"><div class="li-main"><div class="li-title" style="font-size:13px;">Fatura de '+monthLabel(p.ck)+(invoicePaid(c,p.ck)?' <span class="badge paid">Paga</span>':(fechou?' <span class="tag">fechada</span>':''))+'</div>'
                 + '<div class="li-sub">Fecha '+fmtDateObj(p.fecha)+(fechou?'':' (melhor dia de compra: '+fmtDateShort(addDays(p.fecha,1))+')')+' - Vence '+fmtDateObj(p.vence)+'</div></div>'
                 + (val !== null ? '<div class="li-value saida">'+fmtBRL(val)+'</div>' : '')
                 + (fechou ? '<button type="button" class="'+(val!==null?'icon-btn':'btn btn-primary btn-small')+'" data-action="open-invoice-value" data-id="'+c.id+'" data-cycle="'+p.ck+'">'+(val!==null?'Editar valor':'Informar valor')+'</button>' : '')
                 + '</div>';
             }).join('') + '</div></div>';
       }).join('');
-      html += '<div class="settings-note" style="margin-top:10px;">Na agenda aparecem o fechamento (sem lembrete) e o vencimento (com lembrete no dia anterior) de cada cartão. Depois que a fatura fecha, toque em "Informar valor" para o valor aparecer em Vencimentos e no evento da agenda.</div>';
+      html += '<div class="settings-note" style="margin-top:10px;">Na agenda aparecem o fechamento (sem lembrete) e o vencimento (com lembrete no dia anterior) de cada cartão. Depois que a fatura fecha, toque em "Informar valor" (aqui ou em Vencimentos) para o valor aparecer no evento da agenda. Para marcar a fatura como paga, use a aba Vencimentos.</div>';
     }
-    var ie = state.invoiceEdit, ieCard = ie ? state.cards.filter(function(x){ return x.id===ie.cardId; })[0] : null;
-    if(ieCard){
-      var ieVal = invoiceValue(ieCard, ie.ck);
-      html += modalHTML('invoice-value', 'Valor da fatura - '+ieCard.name,
-        '<form class="inline-form" data-form="invoice-value" style="background:none;border:none;padding:0;">'
-        + '<div class="settings-note" style="margin:0;">Fatura de '+monthLabel(ie.ck)+', vence em '+fmtDateObj(invoiceDueDate(ieCard, parseCycleKey(ie.ck)))+'.</div>'
-        + '<div><label>Valor (R$)</label><input type="number" step="0.01" min="0" name="value" id="invoice-value-input" value="'+(ieVal!==null?ieVal:'')+'" placeholder="Deixe vazio para apagar"></div>'
-        + '<div class="form-actions"><button type="button" class="btn btn-ghost" data-action="close-modal">Cancelar</button><button type="submit" class="btn btn-primary">Salvar</button></div></form>');
-    }
+    html += invoiceValueModalHTML();
     return html + modalHTML('card', formTitle, formHtml);
   }
 
@@ -1303,58 +1310,74 @@
 
     var bm = state.billsMonth;
     var isCurMonth = bm === currentMonthKey();
-    html += '<div class="section-title">Contas fixas do mês'
+    html += '<div class="section-title">Vencimentos'
       + '<div class="title-actions"><div class="month-picker"><button type="button" data-action="bills-month-prev">&lt;</button><span class="label">'+monthLabel(bm)+'</span><button type="button" data-action="bills-month-next">&gt;</button>'
       + (isCurMonth ? '' : '<button type="button" data-action="bills-month-today" style="width:auto;padding:0 10px;font-size:12px;">Mês atual</button>')
       + '</div>'+addButtonHTML('bill','Nova conta fixa')+'</div></div>';
-    var monthBills = billsForMonth(bm);
-    if(monthBills.length===0){
-      html += '<div class="empty">Nenhuma conta fixa em '+monthLabel(bm)+'.</div>';
+
+    var hoje = new Date(); hoje.setHours(0,0,0,0);
+    var items = [];
+    billsForMonth(bm).forEach(function(b){
+      var owner = billOwner(b);
+      if(owner && !passesOwnerFilter(owner)) return;
+      var isRec = b.natureza === 'receita', paid = billIsPaidInMonth(b, bm), due = fixedBillDueDate(b, bm);
+      items.push({ kind:'bill', b:b, due:due, paid:paid, isRec:isRec, value:billValueInMonth(b, bm), owner:owner, st:computeStatus(due, paid?1:0, isRec) });
+    });
+    state.cards.forEach(function(c){
+      if(!passesOwnerFilter(c.titular)) return;
+      [shiftMonth(bm,-1), bm, shiftMonth(bm,1)].forEach(function(ck){
+        var cyc = parseCycleKey(ck), due = invoiceDueDate(c, cyc);
+        if(due.getFullYear()+'-'+pad2(due.getMonth()+1) !== bm) return;
+        var fecha = cardClosingDate(c, cyc.year, cyc.month), paid = invoicePaid(c, ck);
+        items.push({ kind:'invoice', c:c, ck:ck, due:due, fecha:fecha, closed:fecha.getTime() <= hoje.getTime(), paid:paid, isRec:false, value:invoiceValue(c, ck), owner:c.titular||'', st:computeStatus(due, paid?1:0, false) });
+      });
+    });
+
+    if(!items.length){
+      html += '<div class="empty">Nada vence em '+monthLabel(bm)+'.</div>';
     }else{
-      var totDesp=0, pagoDesp=0, totRec=0, recebido=0;
-      monthBills.forEach(function(b){
-        var v = billValueInMonth(b, bm), p = billIsPaidInMonth(b, bm);
-        if(b.natureza==='receita'){ totRec += v; if(p) recebido += v; } else { totDesp += v; if(p) pagoDesp += v; }
+      var totDesp=0, pagoDesp=0, totRec=0, recebido=0, semValor=0;
+      items.forEach(function(it){
+        if(it.value === null){ if(!it.paid) semValor++; return; }
+        if(it.isRec){ totRec += it.value; if(it.paid) recebido += it.value; } else { totDesp += it.value; if(it.paid) pagoDesp += it.value; }
       });
       html += '<div class="summary-grid">'
-        + '<div class="mini-card"><div class="name">Despesas fixas</div><div class="val" style="color:var(--red)">'+fmtBRL(totDesp)+'</div></div>'
+        + '<div class="mini-card"><div class="name">A pagar no mês</div><div class="val" style="color:var(--red)">'+fmtBRL(totDesp)+'</div></div>'
         + '<div class="mini-card"><div class="name">Já pago</div><div class="val">'+fmtBRL(pagoDesp)+'</div></div>'
-        + '<div class="mini-card"><div class="name">Falta pagar</div><div class="val '+(totDesp-pagoDesp>0?'neg':'')+'">'+fmtBRL(totDesp-pagoDesp)+'</div></div>'
-        + (totRec>0 ? '<div class="mini-card"><div class="name">Receitas fixas (recebido)</div><div class="val" style="color:var(--green)">'+fmtBRL(totRec)+' <span style="font-size:11px;color:var(--text-dim)">('+fmtBRL(recebido)+')</span></div></div>' : '')
+        + '<div class="mini-card"><div class="name">Falta pagar</div><div class="val '+(totDesp-pagoDesp>0?'neg':'')+'">'+fmtBRL(totDesp-pagoDesp)+'</div>'+(semValor?'<div style="font-size:11px;color:var(--text-dim);margin-top:4px;">+ '+semValor+' fatura'+(semValor>1?'s':'')+' sem valor informado</div>':'')+'</div>'
+        + (totRec>0 ? '<div class="mini-card"><div class="name">A receber (recebido)</div><div class="val" style="color:var(--green)">'+fmtBRL(totRec)+' <span style="font-size:11px;color:var(--text-dim)">('+fmtBRL(recebido)+')</span></div></div>' : '')
         + '</div>';
-      var sorted = monthBills.slice().sort(function(a,b){
-        var sa = computeStatus(fixedBillDueDate(a,bm), billIsPaidInMonth(a,bm)?1:0, a.natureza==='receita');
-        var sb = computeStatus(fixedBillDueDate(b,bm), billIsPaidInMonth(b,bm)?1:0, b.natureza==='receita');
-        if(sa.order!==sb.order) return sa.order-sb.order;
-        return a.dueDay-b.dueDay;
-      });
-      html += '<div class="list">' + sorted.map(function(b){
-        var paidThisMonth = billIsPaidInMonth(b, bm);
+      items.sort(function(a,b){ if(a.st.order!==b.st.order) return a.st.order-b.st.order; return a.due-b.due; });
+      html += '<div class="list">' + items.map(function(it){
+        var col = it.owner ? ownerColor(it.owner) : 'var(--border)';
+        var badge = '<span class="badge '+it.st.cls+'">'+it.st.label+'</span>';
+        if(it.kind === 'invoice'){
+          var c = it.c;
+          return '<div class="list-item" style="border-left-color:'+col+'"><div class="li-main"><div class="li-title">Fatura '+esc(c.name)+' <span class="tag">cartão</span>'+ownerTagHTML(it.owner)+'</div>'
+            + '<div class="li-sub">Vence em '+fmtDateObj(it.due)+' - '+(it.closed?'fechou em ':'fecha em ')+fmtDateObj(it.fecha)+'</div></div>'
+            + badge
+            + (it.value !== null ? '<div class="li-value saida">'+fmtBRL(it.value)+'</div>' : (it.closed ? '<div class="li-sub" style="margin:0;">valor não informado</div>' : ''))
+            + '<div class="li-actions">'
+            + (it.paid ? '<button type="button" class="btn btn-ghost btn-small" data-action="toggle-invoice-paid" data-id="'+c.id+'" data-cycle="'+it.ck+'">Desfazer</button>'
+                       : '<button type="button" class="btn btn-primary btn-small" data-action="toggle-invoice-paid" data-id="'+c.id+'" data-cycle="'+it.ck+'">Pago</button>')
+            + (it.closed && !it.paid ? '<button type="button" class="icon-btn" data-action="open-invoice-value" data-id="'+c.id+'" data-cycle="'+it.ck+'">'+(it.value!==null?'Editar valor':'Informar valor')+'</button>' : '')
+            + '</div></div>';
+        }
+        var b = it.b, isRecB = it.isRec;
         var viaTransaction = billTransactionMonths(b).indexOf(bm) !== -1;
-        var viaManual = (b.manuallyPaidMonths||[]).indexOf(bm) !== -1;
-        var due = fixedBillDueDate(b, bm);
-        var isRecB = b.natureza==='receita';
-        var st = computeStatus(due, paidThisMonth?1:0, isRecB);
-        var ownerB = billOwner(b);
-        var delKey = 'bill:'+b.id;
-        var confirming = state.confirmingDeleteKey === delKey;
+        var delKey = 'bill:'+b.id, confirming = state.confirmingDeleteKey === delKey;
         var parc = billParcelaLabel(b, bm);
-        var parcelaInfo = parc ? ' <span class="tag">'+parc+'</span>' : '';
         var formaLabel = FORMA_FIXA.filter(function(f){return f.v===b.forma;})[0];
-        var isLaunching = state.launchingBillId === b.id;
-        var menuOpen = state.openBillMenu === b.id;
-
-        var row = '<div class="list-item" style="border-left-color:'+(ownerB?ownerColor(ownerB):'var(--border)')+'"><div class="li-main"><div class="li-title">'+esc(b.name)+parcelaInfo+(isRecB?' <span class="tag">receita</span>':'')+ownerTagHTML(ownerB)+'</div>'
-          + '<div class="li-sub">'+(isRecB?'Recebe em ':'Vence em ')+fmtDateObj(due)+(isRecB?'':' - '+(formaLabel?formaLabel.l:''))+'</div></div>'
-          + '<span class="badge '+st.cls+'">'+st.label+'</span><div class="li-value '+(b.natureza==='receita'?'entrada':'saida')+'">'+fmtBRL(billValueInMonth(b, bm))+'</div>'
+        var row = '<div class="list-item" style="border-left-color:'+col+'"><div class="li-main"><div class="li-title">'+esc(b.name)+(parc?' <span class="tag">'+parc+'</span>':'')+(isRecB?' <span class="tag">receita</span>':'')+ownerTagHTML(it.owner)+'</div>'
+          + '<div class="li-sub">'+(isRecB?'Recebe em ':'Vence em ')+fmtDateObj(it.due)+(isRecB?'':' - '+(formaLabel?formaLabel.l:''))+'</div></div>'
+          + badge + '<div class="li-value '+(isRecB?'entrada':'saida')+'">'+fmtBRL(it.value)+'</div>'
           + '<div class="li-actions">'
-          + (paidThisMonth
+          + (it.paid
               ? (viaTransaction ? '' : '<button type="button" class="btn btn-ghost btn-small" data-action="toggle-manual-paid" data-id="'+b.id+'">Desfazer</button>')
               : '<button type="button" class="btn btn-primary btn-small" data-action="toggle-manual-paid" data-id="'+b.id+'">'+(isRecB?'Recebido':'Pago')+'</button>')
           + '<button type="button" class="icon-btn" data-action="toggle-bill-menu" data-id="'+b.id+'">&#8942;</button>'
           + '</div></div>';
-
-        if(menuOpen){
+        if(state.openBillMenu === b.id){
           row += '<div class="li-actions" style="justify-content:flex-end;margin-top:-4px;">'
             + '<button type="button" class="icon-btn" data-action="edit-bill" data-id="'+b.id+'">Editar</button>'
             + (b.endMonth
@@ -1363,22 +1386,11 @@
             + '<button type="button" class="icon-btn '+(confirming?'confirm':'danger')+'" data-action="delete-bill" data-id="'+b.id+'">'+(confirming?'Confirmar':'Excluir de todos os meses')+'</button>'
             + '</div>';
         }
-
-        if(isLaunching){
-          var accOptsL = state.accounts.map(function(a){return '<option value="'+a.id+'" '+(b.accountId===a.id?'selected':'')+'>'+esc(a.name)+'</option>';}).join('');
-          var defDate = isCurMonth ? todayISO() : (due.getFullYear()+'-'+pad2(due.getMonth()+1)+'-'+pad2(due.getDate()));
-          row += '<form class="inline-form" data-form="launch-bill" data-bill-id="'+b.id+'" data-month="'+bm+'" style="margin-top:-2px;">'
-            + '<div class="form-row date-row"><div class="date-field"><label>Data do pagamento</label><input type="date" name="date" value="'+defDate+'" required></div></div>'
-            + '<div class="form-row">'
-            + '<div><label>Valor real (R$)</label><input type="number" step="0.01" min="0.01" name="value" value="'+b.value+'" required></div>'
-            + (b.forma==='cartao' ? '' : '<div><label>Conta</label><select name="accountId" required>'+(state.accounts.length?accOptsL:'<option value="">Cadastre uma conta primeiro</option>')+'</select></div>')
-            + '</div>'
-            + '<div class="settings-note" style="margin:0;">Fica registrada como a conta de '+monthLabel(bm)+', mesmo que a data do pagamento seja em outro mês.</div>'
-            + '<div class="form-actions"><button type="button" class="btn btn-ghost btn-small" data-action="cancel-launch">Cancelar</button><button type="submit" class="btn btn-primary btn-small">Confirmar</button></div></form>';
-        }
         return row;
       }).join('') + '</div>';
     }
+    html += '<div class="settings-note" style="margin-top:12px;">Aqui ficam as contas fixas do mês e as faturas dos cartões que vencem nele. O que for marcado como pago sai do Google Agenda na próxima atualização. Para cadastrar ou mudar cartões, use a aba Cartões.</div>';
+    html += invoiceValueModalHTML();
     return html + modalHTML('bill', formTitle, formHtml);
   }
 
@@ -1694,6 +1706,12 @@
     }
     if(action==='reset-confirm'){ doResetAll(); return; }
     if(action==='load-backups'){ loadBackups(); return; }
+    if(action==='toggle-invoice-paid'){
+      var tc = state.cards.filter(function(x){ return x.id===btn.dataset.id; })[0], tck = btn.dataset.cycle;
+      if(!tc) return;
+      update(function(){ tc.invoicePaid = tc.invoicePaid || {}; if(tc.invoicePaid[tck]) delete tc.invoicePaid[tck]; else tc.invoicePaid[tck] = true; });
+      return;
+    }
     if(action==='open-invoice-value'){
       state.invoiceEdit = { cardId: btn.dataset.id, ck: btn.dataset.cycle }; state.modal = 'invoice-value'; render();
       var iv = document.getElementById('invoice-value-input'); if(iv) iv.focus();
