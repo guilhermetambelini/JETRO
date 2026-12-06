@@ -173,15 +173,16 @@
     { v:'cartao', l:'Desconta no cartão' },
     { v:'boleto', l:'Boleto avulso' }
   ];
-  var NAV_TABS = [['overview','Visão geral'],['vencimentos','Vencimentos'],['transactions','Lançamentos'],['accounts','Contas'],['cards','Cartões'],['bills','Contas fixas'],['report','Relatório'],['settings','Ajustes']];
+  // so cadastro de contas fixas e cartoes (o controle do dia a dia agora e feito em outra plataforma)
+  var NAV_TABS = [['bills','Contas fixas'],['vencimentos','Vencimentos'],['cards','Cartões'],['settings','Ajustes']];
 
   function freshTxDraft(){ return { value:'', date: todayISO(), desc:'', category: '', forma: FORMAS[0], tipo:'saida', accountId:'', cardId:'', origemId:'', destinoId:'', installments:'1', invoiceCycleOverride:'', applyToFollowing:false }; }
-  function freshBillDraft(){ return { name:'', natureza:'despesa', value:'', dueDay:'', tipoRecorrencia:'eterna', totalParcelas:'12', forma:'debito_automatico', cardId:'', accountId:'', startMonth:'' }; }
+  function freshBillDraft(){ return { name:'', natureza:'despesa', value:'', dueDay:'', tipoRecorrencia:'eterna', totalParcelas:'12', forma:'debito_automatico', cardId:'', accountId:'', startMonth:'', titular:'' }; }
   function defaultReportFilter(){ return { mode:'month', month: currentMonthKey(), from:'', to:'', tipo:'saida', categoria:'', conta:'', cartao:'' }; }
   function defaultTxFilter(){ return { tipo:'', categoria:'', conta:'', cartao:'' }; }
 
   var state = {
-    tab: 'overview',
+    tab: 'bills',
     navOpen: false,
     filterTitular: '',
     accounts: [],
@@ -347,6 +348,20 @@
     Object.keys(pm).forEach(function(k){ paidTotal += pm[k]; });
     return total - paidTotal;
   }
+  function invoiceValue(card, ck){ var v = card.invoiceValues && card.invoiceValues[ck]; return (v === undefined || v === null || v === '') ? null : Number(v); }
+  // proximas faturas cujo vencimento ainda nao passou
+  function proximasDatasCartao(card, n){
+    var hoje = new Date(); hoje.setHours(0,0,0,0);
+    var base = addMonthsToCycle(invoiceCycleForDate(card, hoje), -1);
+    var out = [];
+    for(var i=0; i<n+2 && out.length<n; i++){
+      var cyc = addMonthsToCycle(base, i);
+      var vence = invoiceDueDate(card, cyc);
+      if(vence < hoje) continue;
+      out.push({ ck:cycleKey(cyc), fecha:cardClosingDate(card, cyc.year, cyc.month), vence:vence });
+    }
+    return out;
+  }
   function nearbyCycles(card, centerDate, back, fwd){
     var base = invoiceCycleForDate(card, centerDate);
     var out = [];
@@ -424,6 +439,7 @@
     return new Date(p[0], p[1]-1, day);
   }
   function billOwner(b){
+    if(b.titular !== undefined) return b.titular || '';
     if(b.forma==='cartao' && b.cardId){ var c = state.cards.filter(function(x){return x.id===b.cardId;})[0]; if(c) return c.titular||''; }
     if(b.accountId){ var a = state.accounts.filter(function(x){return x.id===b.accountId;})[0]; if(a) return a.titular||''; }
     return '';
@@ -452,44 +468,45 @@
         items.push({ title:b.name+(parc?' ('+parc+')':''), sub:(isRec?'Receita fixa - recebe em ':'Despesa fixa - vence em ')+fmtDateObj(due), value:billValueInMonth(b, mk), status:computeStatus(due, paid?1:0, isRec), dueDate:due, kind:'bill', id:b.id, paid:paid, isReceita:isRec, owner:owner });
       });
     });
+    var hoje = new Date(); hoje.setHours(0,0,0,0);
+    function dateStatus(d){
+      var diff = Math.round((d.getTime()-hoje.getTime())/86400000);
+      if(diff < 0) return { label:'Passou', cls:'upcoming', order:5 };
+      if(diff === 0) return { label:'Hoje', cls:'soon', order:1 };
+      if(diff <= 3) return { label:'Em breve', cls:'soon', order:1 };
+      return { label:'Próximo', cls:'upcoming', order:2 };
+    }
+    var cardMonths = target ? [target] : [shiftMonth(cur,-1), cur, shiftMonth(cur,1)];
     state.cards.forEach(function(c){
       if(!passesOwnerFilter(c.titular)) return;
-      var openCk = openCycleKey(c), closedCk = closedCycleKey(c);
-      var set = {};
-      if(target){
-        // a fatura que vence no mes escolhido pode ser do ciclo do mes anterior, do proprio mes ou do seguinte
-        [shiftMonth(target,-1), target, shiftMonth(target,1)].forEach(function(k){ set[k] = true; });
-      }else{
-        set[openCk] = true; set[closedCk] = true;
-        // faturas antigas que ainda tem saldo em aberto
-        state.transactions.forEach(function(t){ if(t.cardId===c.id && t.invoiceCycleKey && t.invoiceCycleKey < closedCk) set[t.invoiceCycleKey] = true; });
-      }
-      Object.keys(set).forEach(function(ck){
-        var total = cardInvoiceTotal(c, ck);
-        if(total <= 0) return;
-        var cyc = parseCycleKey(ck);
-        var due = invoiceDueDate(c, cyc);
-        var dueMk = due.getFullYear()+'-'+pad2(due.getMonth()+1);
-        if(target && dueMk !== target) return;
-        var paid = cyclePaid(c, ck);
-        var restante = total - paid;
-        if(!target && ck < closedCk && restante <= 0.009) return;
-        var fase = ck === openCk ? ' (em aberto)' : (ck > openCk ? ' (futura)' : ' (fechada)');
-        var fechaTxt = ck >= openCk ? 'Fecha em '+fmtDateObj(cardClosingDate(c, cyc.year, cyc.month))+' - ' : '';
-        items.push({ title:c.name+' - Fatura'+fase, sub:fechaTxt+'Vence em '+fmtDateObj(due)+(paid>0 && restante>0.009?' - já pago: '+fmtBRL(paid):''), value:restante>0.009?restante:total, status:computeStatus(due, paid/total), dueDate:due, kind:'invoice', id:c.id, paid: restante <= 0.009, owner:c.titular||'' });
+      var vistos = {};
+      cardMonths.forEach(function(mk){
+        [shiftMonth(mk,-1), mk, shiftMonth(mk,1)].forEach(function(ck){
+          if(vistos[ck]) return; vistos[ck] = true;
+          var cyc = parseCycleKey(ck);
+          var fecha = cardClosingDate(c, cyc.year, cyc.month), vence = invoiceDueDate(c, cyc);
+          [['fecha', fecha], ['vence', vence]].forEach(function(par){
+            var d = par[1], dmk = d.getFullYear()+'-'+pad2(d.getMonth()+1);
+            if(cardMonths.indexOf(dmk) === -1) return;
+            var isFecha = par[0] === 'fecha';
+            items.push({ title:c.name+' - '+(isFecha?'fechamento da fatura':'vencimento da fatura'),
+              sub:isFecha ? 'Fecha em '+fmtDateObj(d)+' - melhor dia de compra: '+fmtDateShort(addDays(d,1)) : 'Vence em '+fmtDateObj(d)+' (fatura de '+monthLabel(ck)+')',
+              value:isFecha ? null : invoiceValue(c, ck), status:dateStatus(d), dueDate:d, kind:isFecha?'closing':'invoice', id:c.id, paid:false, past:d < hoje, owner:c.titular||'' });
+          });
+        });
       });
     });
     if(target) return items;
     // "Todos": esconde o que ja foi pago em meses passados
-    return items.filter(function(r){ var mk = r.dueDate.getFullYear()+'-'+pad2(r.dueDate.getMonth()+1); return !(r.paid && mk < cur); });
+    return items.filter(function(r){ var mk = r.dueDate.getFullYear()+'-'+pad2(r.dueDate.getMonth()+1); return !(r.paid && mk < cur) && !((r.kind==='invoice'||r.kind==='closing') && r.past); });
   }
 
   function reminderRowHTML(r){
     var col = r.owner ? ownerColor(r.owner) : 'var(--border)';
     var dot = r.owner ? '<span class="owner-dot" style="background:'+col+'"></span> ' : '';
-    var tipoTag = r.isReceita ? ' <span class="tag">receita</span>' : (r.kind==='invoice' ? ' <span class="tag">cartão</span>' : '');
+    var tipoTag = r.isReceita ? ' <span class="tag">receita</span>' : ((r.kind==='invoice'||r.kind==='closing') ? ' <span class="tag">cartão</span>' : '');
     return '<div class="list-item" style="border-left-color:'+col+'"><div class="li-main"><div class="li-title">'+dot+esc(r.title)+tipoTag+ownerTagHTML(r.owner)+'</div><div class="li-sub">'+esc(r.sub)+'</div></div>'
-      + '<span class="badge '+r.status.cls+'">'+r.status.label+'</span><div class="li-value '+(r.isReceita?'entrada':'')+'">'+(r.isReceita?'+':'')+fmtBRL(r.value)+'</div></div>';
+      + '<span class="badge '+r.status.cls+'">'+r.status.label+'</span>'+(r.value===null ? '' : '<div class="li-value '+(r.isReceita?'entrada':'')+'">'+(r.isReceita?'+':'')+fmtBRL(r.value)+'</div>')+'</div>';
   }
 
   function sortReminders(items, sortMode){
@@ -615,12 +632,12 @@
   }
   function seedBillDraft(b){
     if(!b) return freshBillDraft();
-    return { name:b.name, natureza:b.natureza, value:b.value, dueDay:b.dueDay, tipoRecorrencia:b.tipoRecorrencia, totalParcelas:b.totalParcelas||'12', forma:b.forma, cardId:b.cardId||'', accountId:b.accountId||'', startMonth:b.startMonth||earliestBillMonth(b)||'' };
+    return { name:b.name, natureza:b.natureza, value:b.value, dueDay:b.dueDay, tipoRecorrencia:b.tipoRecorrencia, totalParcelas:b.totalParcelas||'12', forma:b.forma, cardId:b.cardId||'', accountId:b.accountId||'', startMonth:b.startMonth||earliestBillMonth(b)||'', titular:(b.titular!==undefined ? b.titular : billOwner(b)) };
   }
 
   // ---------- persistence ----------
   function setSaveStatus(msg){ state.saveStatus = msg; var el = document.getElementById('save-status'); if(el){ el.textContent = msg; el.style.color = /^Erro/.test(msg) ? 'var(--red)' : ''; } }
-  var EPHEMERAL_KEYS = ['editing','confirmingDeleteKey','payingCycle','launchingBillId','txDraft','billDraft','navOpen','expandedCards','billsMonth','saveStatus','vencimentosMonth','modal','backups','me','users','profileMsg','passwordMsg','codeMsg','tempPass','removeUser','restoreId'];
+  var EPHEMERAL_KEYS = ['editing','confirmingDeleteKey','payingCycle','launchingBillId','txDraft','billDraft','navOpen','expandedCards','billsMonth','saveStatus','vencimentosMonth','modal','backups','me','users','profileMsg','passwordMsg','codeMsg','tempPass','syncMsg','invoiceEdit','removeUser','restoreId'];
 
   // ---------- login: usuario + senha; o aparelho guarda so um "token" de sessao ----------
   var TOKEN_KEY = 'jetro_token';
@@ -740,7 +757,7 @@
     if(!state.incomeCategories || !state.incomeCategories.length) state.incomeCategories = DEFAULT_INCOME_CATEGORIES.slice();
     if(!state.titularColors) state.titularColors = Object.assign({}, DEFAULT_COLORS);
     if(!state.budgets) state.budgets = {};
-    if(!state.tab || !sectionRenderers[state.tab]) state.tab = 'overview';
+    if(!state.tab || NAV_TABS.map(function(t){ return t[0]; }).indexOf(state.tab) === -1) state.tab = 'bills';
     state.presenteCategories = PRESENTE_CATEGORIES.slice();
     state.reportFilter = Object.assign(defaultReportFilter(), state.reportFilter || {});
     state.txFilter = Object.assign(defaultTxFilter(), state.txFilter || {});
@@ -979,6 +996,7 @@
     if(reminders.length){
       var aPagar=0, pago=0, aReceber=0, recebido=0;
       reminders.forEach(function(r){
+        if(r.value === null) return;
         if(r.isReceita){ if(r.paid) recebido += r.value; else aReceber += r.value; }
         else { if(r.paid) pago += r.value; else aPagar += r.value; }
       });
@@ -994,7 +1012,7 @@
     }else{
       html += '<div class="list">' + reminders.map(reminderRowHTML).join('') + '</div>';
     }
-    html += '<div class="settings-note" style="margin-top:16px;">Ao escolher um mês, aparecem as contas fixas daquele mês e as faturas de cartão que <b>vencem</b> nele (em aberto, fechadas ou futuras). Em "Todos pendentes" aparecem as contas fixas do mês anterior, atual e próximo, a fatura em aberto e as faturas que ainda têm saldo. O filtro de titular no topo também vale aqui. Para pagar uma fatura, use a aba Cartões; para lançar uma conta fixa, use a aba Contas Fixas.</div>';
+    html += '<div class="settings-note" style="margin-top:16px;">Ao escolher um mês, aparecem as contas fixas daquele mês e as datas de fechamento e vencimento dos cartões que caem nele. Em "Todos pendentes" aparecem as contas fixas ainda não pagas (mês anterior, atual e próximo) e as próximas datas dos cartões. O filtro de titular no topo também vale aqui. Para marcar uma conta como paga, use a aba Contas fixas.</div>';
     return html;
   }
 
@@ -1203,7 +1221,6 @@
       + '<div class="form-row">'
       + '<div><label>Dia de fechamento</label><input type="number" name="closingDay" min="1" max="31" required value="'+(editingC?editingC.closingDay:'')+'"></div>'
       + '<div><label>Dia de vencimento</label><input type="number" name="dueDay" min="1" max="31" required value="'+(editingC?editingC.dueDay:'')+'"></div>'
-      + '<div><label>Limite total (R$)</label><input type="number" step="0.01" name="limit" value="'+(editingC?editingC.limit:'0')+'"></div>'
       + '</div>'
       + '<div class="settings-note">Se o dia de fechamento ou de vencimento cair em fim de semana ou feriado nacional, o app empurra automaticamente para o próximo dia útil.</div>'
       + '<div class="form-actions"><button type="button" class="btn btn-ghost" data-action="cancel-edit">Cancelar</button>'+'<button type="submit" class="btn btn-primary">'+(editingC?'Salvar alterações':'Adicionar cartão')+'</button></div></form>';
@@ -1217,51 +1234,34 @@
       html += crds.map(function(c){
         var delKey = 'card:'+c.id;
         var confirming = state.confirmingDeleteKey === delKey;
-        var expanded = !!state.expandedCards[c.id];
-        var limiteDisp = (c.limit || 0) - pendingTotal(c);
-
-        var block = '<div class="card">'
-          + '<div class="card-head" data-action="toggle-card-expand" data-id="'+c.id+'">'
-          + '<div><div class="li-title"><span class="owner-dot" style="background:'+ownerColor(c.titular)+'"></span> '+esc(c.name)+(c.titular?' ('+esc(c.titular)+')':'')+'</div>'
-          + '<div class="li-sub">Fecha dia '+(c.closingDay||'-')+' - Vence dia '+(c.dueDay||'-')+' - Limite disp.: '+fmtBRL(limiteDisp)+'</div></div>'
-          + '<button type="button" class="expand-btn" data-action="toggle-card-expand" data-id="'+c.id+'">'+(expanded?'&#9650;':'&#9660;')+'</button>'
-          + '</div>';
-
-        if(expanded){
-          block += '<div class="li-actions" style="margin-top:10px;"><button type="button" class="icon-btn" data-action="edit-card" data-id="'+c.id+'">Editar</button>'
-            + '<button type="button" class="icon-btn '+(confirming?'confirm':'danger')+'" data-action="delete-card" data-id="'+c.id+'">'+(confirming?'Confirmar':'Excluir')+'</button></div>';
-
-          var cycles = nearbyCycles(c, new Date(), 1, 2);
-          block += '<div class="section-title" style="font-size:13px;margin:16px 0 8px;">Próximas faturas</div>';
-          block += '<div class="list">' + cycles.map(function(cyc){
-            var ck = cycleKey(cyc);
-            var total = cardInvoiceTotal(c, ck);
-            var paid = cyclePaid(c, ck);
-            var restante = total - paid;
-            var due = invoiceDueDate(c, cyc);
-            var isFuture = ck > openCycleKey(c);
-            var label = ck === openCycleKey(c) ? 'Em aberto (parcial)' : (ck < openCycleKey(c) ? 'Fechada' : 'Futura (só parcelas já lançadas)');
-            var badge = restante <= 0 && total > 0 ? '<span class="badge paid">Paga</span>' : (ck < openCycleKey(c) && total > 0 ? '<span class="badge '+computeStatus(due, paid/(total||1)).cls+'">'+computeStatus(due, paid/(total||1)).label+'</span>' : '');
-            var row = '<div class="list-item" style="border-left-color:'+ownerColor(c.titular)+'"><div class="li-main"><div class="li-title">'+label+' - '+monthLabel(ck)+'</div><div class="li-sub">Vence em '+fmtDateObj(due)+(paid>0?' - já pago: '+fmtBRL(paid):'')+'</div></div>'
-              + badge + '<div class="li-value">'+fmtBRL(Math.max(0,restante))+'</div></div>';
-            if(restante > 0 && !isFuture){
-              var accOpts = state.accounts.map(function(a){return '<option value="'+a.id+'">'+esc(a.name)+(a.titular?' ('+esc(a.titular)+')':'')+'</option>';}).join('');
-              var isPaying = state.payingCycle === (c.id+':'+ck);
-              if(isPaying){
-                row += '<form class="inline-form" data-form="pay-invoice" data-card-id="'+c.id+'" data-cycle="'+ck+'" style="margin-top:0;">'
-                  + '<div class="form-row"><div><label>Conta</label><select name="accountId" required>'+(state.accounts.length?accOpts:'<option value="">Cadastre uma conta primeiro</option>')+'</select></div>'
-                  + '<div><label>Valor a pagar (R$)</label><input type="number" step="0.01" min="0.01" max="'+restante.toFixed(2)+'" name="amount" value="'+restante.toFixed(2)+'" required></div></div>'
-                  + '<div class="form-actions"><button type="button" class="btn btn-ghost btn-small" data-action="cancel-pay">Cancelar</button><button type="submit" class="btn btn-primary btn-small">Confirmar pagamento</button></div></form>';
-              }else{
-                row += '<div class="form-actions" style="margin-top:-4px;"><button type="button" class="btn btn-ghost btn-small" data-action="start-pay" data-card-id="'+c.id+'" data-cycle="'+ck+'">Pagar</button></div>';
-              }
-            }
-            return row;
-          }).join('') + '</div>';
-        }
-        block += '</div>';
-        return block;
+        var prox = proximasDatasCartao(c, 3);
+        var hojeCard = new Date(); hojeCard.setHours(0,0,0,0);
+        return '<div class="card" style="border-left:3px solid '+ownerColor(c.titular)+';">'
+          + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">'
+          + '<div><div class="li-title"><span class="owner-dot" style="background:'+ownerColor(c.titular)+'"></span> '+esc(c.name)+ownerTagHTML(c.titular)+'</div>'
+          + '<div class="li-sub">Fecha todo dia '+(c.closingDay||'-')+' - Vence todo dia '+(c.dueDay||'-')+'</div></div>'
+          + '<div class="li-actions"><button type="button" class="icon-btn" data-action="edit-card" data-id="'+c.id+'">Editar</button>'
+          + '<button type="button" class="icon-btn '+(confirming?'confirm':'danger')+'" data-action="delete-card" data-id="'+c.id+'">'+(confirming?'Confirmar':'Excluir')+'</button></div></div>'
+          + '<div class="list" style="margin-top:10px;">' + prox.map(function(p){
+              var fechou = p.fecha.getTime() <= hojeCard.getTime();
+              var val = invoiceValue(c, p.ck);
+              return '<div class="list-item" style="padding:8px 12px;"><div class="li-main"><div class="li-title" style="font-size:13px;">Fatura de '+monthLabel(p.ck)+(fechou?' <span class="tag">fechada</span>':'')+'</div>'
+                + '<div class="li-sub">Fecha '+fmtDateObj(p.fecha)+(fechou?'':' (melhor dia de compra: '+fmtDateShort(addDays(p.fecha,1))+')')+' - Vence '+fmtDateObj(p.vence)+'</div></div>'
+                + (val !== null ? '<div class="li-value saida">'+fmtBRL(val)+'</div>' : '')
+                + (fechou ? '<button type="button" class="'+(val!==null?'icon-btn':'btn btn-primary btn-small')+'" data-action="open-invoice-value" data-id="'+c.id+'" data-cycle="'+p.ck+'">'+(val!==null?'Editar valor':'Informar valor')+'</button>' : '')
+                + '</div>';
+            }).join('') + '</div></div>';
       }).join('');
+      html += '<div class="settings-note" style="margin-top:10px;">Na agenda aparecem o fechamento (sem lembrete) e o vencimento (com lembrete no dia anterior) de cada cartão. Depois que a fatura fecha, toque em "Informar valor" para o valor aparecer em Vencimentos e no evento da agenda.</div>';
+    }
+    var ie = state.invoiceEdit, ieCard = ie ? state.cards.filter(function(x){ return x.id===ie.cardId; })[0] : null;
+    if(ieCard){
+      var ieVal = invoiceValue(ieCard, ie.ck);
+      html += modalHTML('invoice-value', 'Valor da fatura - '+ieCard.name,
+        '<form class="inline-form" data-form="invoice-value" style="background:none;border:none;padding:0;">'
+        + '<div class="settings-note" style="margin:0;">Fatura de '+monthLabel(ie.ck)+', vence em '+fmtDateObj(invoiceDueDate(ieCard, parseCycleKey(ie.ck)))+'.</div>'
+        + '<div><label>Valor (R$)</label><input type="number" step="0.01" min="0" name="value" id="invoice-value-input" value="'+(ieVal!==null?ieVal:'')+'" placeholder="Deixe vazio para apagar"></div>'
+        + '<div class="form-actions"><button type="button" class="btn btn-ghost" data-action="close-modal">Cancelar</button><button type="submit" class="btn btn-primary">Salvar</button></div></form>');
     }
     return html + modalHTML('card', formTitle, formHtml);
   }
@@ -1293,11 +1293,10 @@
       + (isReceita ? '' : '<div><label>Forma</label><select name="forma" data-action="bill-forma-change">'+FORMA_FIXA.map(function(f){return '<option value="'+f.v+'" '+(formaSel===f.v?'selected':'')+'>'+f.l+'</option>';}).join('')+'</select></div>')
       + '</div>'
       + '<div class="form-row">'
-      + (isReceita
-          ? '<div><label>Conta de destino</label><select name="accountId">'+ (state.accounts.length?('<option value="">Escolher na hora de lançar</option>'+state.accounts.map(function(a){return '<option value="'+a.id+'" '+(d.accountId===a.id?'selected':'')+'>'+esc(a.name)+'</option>';}).join('')):'<option value="">Cadastre uma conta primeiro</option>')+'</select></div>'
-          : (formaSel==='cartao'
-              ? '<div><label>Cartão</label><select name="cardId">'+(state.cards.length?state.cards.map(function(c){return '<option value="'+c.id+'" '+(d.cardId===c.id?'selected':'')+'>'+esc(c.name)+'</option>';}).join(''):'<option value="">Cadastre um cartão primeiro</option>')+'</select></div>'
-              : '<div><label>Conta padrão</label><select name="accountId">'+ (state.accounts.length?('<option value="">Escolher na hora de lançar</option>'+state.accounts.map(function(a){return '<option value="'+a.id+'" '+(d.accountId===a.id?'selected':'')+'>'+esc(a.name)+'</option>';}).join('')):'<option value="">Cadastre uma conta primeiro</option>')+'</select></div>'))
+      + (!isReceita && formaSel==='cartao'
+          ? '<div><label>Cartão</label><select name="cardId">'+(state.cards.length?state.cards.map(function(c){return '<option value="'+c.id+'" '+(d.cardId===c.id?'selected':'')+'>'+esc(c.name)+(c.titular?' ('+esc(c.titular)+')':'')+'</option>';}).join(''):'<option value="">Cadastre um cartão primeiro</option>')+'</select></div>'
+          : '')
+      + '<div><label>Responsável</label><select name="titular"><option value="">Casa (os dois)</option>'+allTitulares().map(function(t){ return '<option value="'+esc(t)+'" '+(d.titular===t?'selected':'')+'>'+esc(t)+'</option>'; }).join('')+'</select></div>'
       + '</div>'
       + '<div class="form-actions"><button type="button" class="btn btn-ghost" data-action="cancel-edit">Cancelar</button>'+'<button type="submit" class="btn btn-primary">'+(isEditing?'Salvar alterações':'Adicionar conta fixa')+'</button></div></form>';
     var formHtml = html; html = '';
@@ -1349,16 +1348,15 @@
           + '<div class="li-sub">'+(isRecB?'Recebe em ':'Vence em ')+fmtDateObj(due)+(isRecB?'':' - '+(formaLabel?formaLabel.l:''))+'</div></div>'
           + '<span class="badge '+st.cls+'">'+st.label+'</span><div class="li-value '+(b.natureza==='receita'?'entrada':'saida')+'">'+fmtBRL(billValueInMonth(b, bm))+'</div>'
           + '<div class="li-actions">'
-          + (paidThisMonth ? '' : '<button type="button" class="btn btn-primary btn-small" data-action="start-launch" data-id="'+b.id+'">'+(isRecB?'Receber':'Lançar')+'</button>')
+          + (paidThisMonth
+              ? (viaTransaction ? '' : '<button type="button" class="btn btn-ghost btn-small" data-action="toggle-manual-paid" data-id="'+b.id+'">Desfazer</button>')
+              : '<button type="button" class="btn btn-primary btn-small" data-action="toggle-manual-paid" data-id="'+b.id+'">'+(isRecB?'Recebido':'Pago')+'</button>')
           + '<button type="button" class="icon-btn" data-action="toggle-bill-menu" data-id="'+b.id+'">&#8942;</button>'
           + '</div></div>';
 
         if(menuOpen){
           row += '<div class="li-actions" style="justify-content:flex-end;margin-top:-4px;">'
             + '<button type="button" class="icon-btn" data-action="edit-bill" data-id="'+b.id+'">Editar</button>'
-            + (viaTransaction ? '' : (viaManual
-                ? '<button type="button" class="icon-btn" data-action="toggle-manual-paid" data-id="'+b.id+'">'+(isRecB?'Desmarcar como recebido':'Desmarcar como pago')+'</button>'
-                : '<button type="button" class="icon-btn" data-action="toggle-manual-paid" data-id="'+b.id+'">'+(isRecB?'Marcar como recebido (sem somar)':'Marcar como pago (sem descontar)')+'</button>'))
             + (b.endMonth
                 ? '<button type="button" class="icon-btn" data-action="bill-end" data-id="'+b.id+'" data-mode="clear">Remover encerramento</button>'
                 : '<button type="button" class="icon-btn" data-action="bill-end" data-id="'+b.id+'" data-mode="set">Encerrar a partir deste mês</button>')
@@ -1565,40 +1563,7 @@
   }
 
   function renderSettings(){
-    var html = '<div class="section-title">Categorias de gasto<button type="button" class="icon-btn" data-action="toggle-categories-open">'+(state.categoriesOpen?'Recolher':'('+state.categories.length+') Ver / editar')+'</button></div>';
-    html = accountSettingsHTML() + html;
-    if(state.categoriesOpen){
-      html += '<form class="inline-form" data-form="add-category"><div class="form-row"><div><label>Nova categoria</label><input type="text" name="name" placeholder="Ex: Pet shop" required></div></div><div class="form-actions"><button type="submit" class="btn btn-primary btn-small">Adicionar categoria</button></div></form>';
-      html += '<div class="list">' + state.categories.map(function(cat){
-        var delKey = 'category:'+cat;
-        var confirming = state.confirmingDeleteKey === delKey;
-        return '<div class="list-item"><div class="li-main"><div class="li-title">'+esc(cat)+'</div></div>'
-          + '<div class="li-actions"><button type="button" class="icon-btn '+(confirming?'confirm':'danger')+'" data-action="delete-category" data-id="'+esc(cat)+'">'+(confirming?'Confirmar':'Excluir')+'</button></div></div>';
-      }).join('') + '</div>';
-    }
-
-    html += '<div class="section-title">Categorias de receita<button type="button" class="icon-btn" data-action="toggle-income-categories-open">'+(state.incomeCategoriesOpen?'Recolher':'('+state.incomeCategories.length+') Ver / editar')+'</button></div>';
-    if(state.incomeCategoriesOpen){
-      html += '<form class="inline-form" data-form="add-income-category"><div class="form-row"><div><label>Nova categoria de receita</label><input type="text" name="name" placeholder="Ex: Reembolso" required></div></div><div class="form-actions"><button type="submit" class="btn btn-primary btn-small">Adicionar categoria</button></div></form>';
-      html += '<div class="list">' + state.incomeCategories.map(function(cat){
-        var delKey = 'income-category:'+cat;
-        var confirming = state.confirmingDeleteKey === delKey;
-        return '<div class="list-item"><div class="li-main"><div class="li-title">'+esc(cat)+'</div></div>'
-          + '<div class="li-actions"><button type="button" class="icon-btn '+(confirming?'confirm':'danger')+'" data-action="delete-income-category" data-id="'+esc(cat)+'">'+(confirming?'Confirmar':'Excluir')+'</button></div></div>';
-      }).join('') + '</div>';
-    }
-
-    html += '<div class="section-title">Orçamento por categoria (mensal, editável a qualquer momento)</div>';
-    html += '<form class="inline-form" data-form="set-budget"><div class="form-row">'
-      + '<div><label>Categoria</label><select name="category">'+optionsHTML(state.categories, '')+'</select></div>'
-      + '<div><label>Orçamento (R$)</label><input type="number" step="0.01" min="0" name="value" placeholder="0 remove o orçamento"></div>'
-      + '</div><div class="form-actions"><button type="submit" class="btn btn-primary btn-small">Salvar orçamento</button></div></form>';
-    var budgetKeys = Object.keys(state.budgets).filter(function(k){ return state.budgets[k] > 0; });
-    if(budgetKeys.length){
-      html += '<div class="list">' + budgetKeys.map(function(k){
-        return '<div class="list-item"><div class="li-main"><div class="li-title">'+esc(k)+'</div></div><div class="li-value">'+fmtBRL(state.budgets[k])+'</div></div>';
-      }).join('') + '</div>';
-    }
+    var html = accountSettingsHTML();
 
     html += '<div class="section-title">Cor de cada titular</div>';
     html += '<div class="list">' + allTitulares().map(function(t){
@@ -1611,6 +1576,12 @@
   }
 
   function fmtBackupId(id){ var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(id||''); return m ? m[3]+'/'+m[2]+'/'+m[1]+' às '+m[4]+':'+m[5] : id; }
+
+  function agendaHTML(){
+    return '<div class="section-title">Google Agenda<button type="button" class="icon-btn" data-action="sync-calendar">Atualizar agenda agora</button></div>'
+      + '<div class="settings-note">A agenda é atualizada sozinha uma vez por dia. Se acabou de cadastrar ou marcar algo como pago e quer ver na agenda já, toque em "Atualizar agenda agora".'
+      + (state.syncMsg ? '<br><span style="color:'+(/^Erro/.test(state.syncMsg)?'var(--red)':'var(--green)')+';">'+esc(state.syncMsg)+'</span>' : '') + '</div>';
+  }
 
   function backupsHTML(){
     var html = '<div class="section-title">Backups<button type="button" class="icon-btn" data-action="load-backups">'+(Array.isArray(state.backups)?'Atualizar lista':'Ver backups')+'</button></div>'
@@ -1628,14 +1599,14 @@
   }
 
   function settingsHTML(){
-    var html = backupsHTML();
+    var html = agendaHTML() + backupsHTML();
     html += '<div class="settings-block">'
       + '<div class="settings-note">Os dados ficam salvos na sua planilha do Google Sheets e só são lidos/gravados por quem tem conta. Cada aparelho fica conectado por até 180 dias.</div>'
       + '<button type="button" class="btn btn-ghost" data-action="logout" style="margin-right:8px;">Sair deste aparelho</button>'
       + '<button type="button" class="btn btn-ghost" data-action="open-modal" data-modal="reset" style="color:var(--red);border-color:var(--red-dim);">Apagar todos os dados</button>'
       + '</div>';
     html += modalHTML('reset', 'Apagar todos os dados?',
-      '<div style="font-size:14px;line-height:1.5;margin-bottom:12px;">Isso apaga <b>todas as contas, cartões, lançamentos e contas fixas</b> dos dois aparelhos. Antes de apagar, o app guarda um backup (dá para voltar em Ajustes &gt; Backups).</div>'
+      '<div style="font-size:14px;line-height:1.5;margin-bottom:12px;">Isso apaga <b>todas as contas fixas e cartões</b> (e os dados antigos de lançamentos) dos dois aparelhos. Antes de apagar, o app guarda um backup (dá para voltar em Ajustes &gt; Backups).</div>'
       + '<label for="reset-confirm-input">Para confirmar, digite APAGAR</label>'
       + '<input type="text" id="reset-confirm-input" autocomplete="off" placeholder="APAGAR">'
       + '<div id="modal-msg" style="font-size:12px;color:var(--amber);margin-top:8px;min-height:16px;"></div>'
@@ -1707,7 +1678,7 @@
     if(action==='toggle-nav'){ state.navOpen = !state.navOpen; render(); return; }
     if(action==='close-nav'){ state.navOpen = false; render(); return; }
     if(action==='go-tab'){
-      state.tab=btn.dataset.tab; state.navOpen=false; state.profileMsg=''; state.passwordMsg=''; state.codeMsg=''; state.editing={type:null,id:null,transferId:null}; state.modal=null;
+      state.tab=btn.dataset.tab; state.navOpen=false; state.profileMsg=''; state.passwordMsg=''; state.codeMsg=''; state.syncMsg=''; state.editing={type:null,id:null,transferId:null}; state.modal=null;
       state.confirmingDeleteKey=null; state.txDraft=freshTxDraft(); state.billDraft=freshBillDraft();
       state.payingCycle=null; state.launchingBillId=null; state.openBillMenu=null; render(); return;
     }
@@ -1723,6 +1694,25 @@
     }
     if(action==='reset-confirm'){ doResetAll(); return; }
     if(action==='load-backups'){ loadBackups(); return; }
+    if(action==='open-invoice-value'){
+      state.invoiceEdit = { cardId: btn.dataset.id, ck: btn.dataset.cycle }; state.modal = 'invoice-value'; render();
+      var iv = document.getElementById('invoice-value-input'); if(iv) iv.focus();
+      return;
+    }
+    if(action==='sync-calendar'){
+      var runSync = function(){
+        state.syncMsg = 'Atualizando a agenda...'; render();
+        api('sincronizar').then(function(res){
+          if(res && res.ok) state.syncMsg = 'Agenda atualizada (' + res.eventos + ' eventos nos próximos 60 dias).';
+          else if(handleApiError(res||{})) return;
+          else state.syncMsg = 'Erro ao atualizar a agenda' + (res && res.detalhe ? ': ' + res.detalhe : '.');
+          render();
+        }).catch(function(){ state.syncMsg = 'Erro: sem conexão.'; render(); });
+      };
+      // salva antes o que estiver pendente, para a agenda pegar a versao mais nova
+      if(saveTimer || saving){ clearTimeout(saveTimer); saveTimer = null; state.syncMsg = 'Salvando...'; render(); doSave().then(runSync); } else runSync();
+      return;
+    }
     if(action==='open-restore'){ state.restoreId = btn.dataset.id; state.modal = 'restore'; render(); return; }
     if(action==='restore-confirm'){ doRestore(); return; }
     if(action==='toggle-bill-menu'){ state.openBillMenu = (state.openBillMenu===btn.dataset.id) ? null : btn.dataset.id; render(); return; }
@@ -2029,6 +2019,18 @@
       }).catch(function(){ state.profileMsg = 'Erro: sem conexão.'; render(); });
       return;
     }
+    if(type === 'invoice-value'){
+      var ie2 = state.invoiceEdit; if(!ie2) return;
+      var raw = (new FormData(form).get('value') || '').toString().trim();
+      var num = raw === '' ? null : parseFloat(raw);
+      update(function(){
+        var cc = state.cards.filter(function(x){ return x.id===ie2.cardId; })[0]; if(!cc) return;
+        cc.invoiceValues = cc.invoiceValues || {};
+        if(num === null || isNaN(num)) delete cc.invoiceValues[ie2.ck]; else cc.invoiceValues[ie2.ck] = Math.round(num*100)/100;
+        state.modal = null; state.invoiceEdit = null;
+      });
+      return;
+    }
     if(type === 'family-code'){
       var cf = new FormData(form);
       if((cf.get('novoCodigo')||'') !== (cf.get('novoCodigo2')||'')){ state.codeMsg = errMsg('codigos_diferentes'); render(); return; }
@@ -2090,15 +2092,16 @@
       var forma = natureza==='receita' ? 'debito_automatico' : fd.get('forma');
       var cardId = forma==='cartao' ? fd.get('cardId') : null;
       var accountId = forma!=='cartao' ? (fd.get('accountId')||null) : null;
+      var billTitular = (fd.get('titular')||'').trim();
       var startMonth = (fd.get('startMonth')||'').trim();
       if(!/^\d{4}-\d{2}$/.test(startMonth)) startMonth = state.billsMonth;
       if(!bname || !bvalue) return;
       update(function(){
         if(id){
           var b = state.fixedBills.filter(function(x){return x.id===id;})[0];
-          b.name=bname; b.natureza=natureza; b.value=bvalue; b.dueDay=bDueDay; b.tipoRecorrencia=tipoRecorrencia; b.totalParcelas=totalParcelas; b.forma=forma; b.cardId=cardId; b.accountId=accountId; b.startMonth=startMonth;
+          b.name=bname; b.natureza=natureza; b.value=bvalue; b.dueDay=bDueDay; b.tipoRecorrencia=tipoRecorrencia; b.totalParcelas=totalParcelas; b.forma=forma; b.cardId=cardId; b.accountId=accountId; b.startMonth=startMonth; b.titular=billTitular;
         }else{
-          state.fixedBills.push({ id:uid(), name:bname, natureza:natureza, value:bvalue, dueDay:bDueDay, tipoRecorrencia:tipoRecorrencia, totalParcelas:totalParcelas, forma:forma, cardId:cardId, accountId:accountId, startMonth:startMonth, manuallyPaidMonths:[] });
+          state.fixedBills.push({ id:uid(), name:bname, natureza:natureza, value:bvalue, dueDay:bDueDay, tipoRecorrencia:tipoRecorrencia, totalParcelas:totalParcelas, forma:forma, cardId:cardId, accountId:accountId, startMonth:startMonth, titular:billTitular, manuallyPaidMonths:[] });
         }
         state.editing={type:null,id:null,transferId:null}; state.modal=null; state.billDraft=freshBillDraft();
       });
