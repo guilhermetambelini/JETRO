@@ -2,140 +2,317 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <title>JETRO</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="JETRO">
-<meta name="theme-color" content="#0B1220">
+<meta name="theme-color" content="#05070d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#eef1f7" media="(prefers-color-scheme: light)">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" type="image/png" href="icon.png">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap');
   :root{
-    --bg:#0B1220; --panel:#131C2E; --panel-2:#17233A; --border:#24304A;
-    --text:#EDF1F7; --text-dim:#8A93A6; --text-faint:#5A6478;
-    --green:#34D399; --green-dim:#1F5C48; --red:#FB7676; --red-dim:#5C2A2A;
-    --amber:#FBBF24; --amber-dim:#5C4A1A; --accent:#6EE7C7; --accent2:#60A5FA;
-    --radius:12px; --font-display:'Space Grotesk',sans-serif; --font-body:'Inter',sans-serif; --font-mono:'JetBrains Mono',monospace;
+    color-scheme: dark;
+    --bg:#05070d; --bg-2:#0c1120;
+    --text:#f5f7fb; --text-dim:rgba(235,240,255,.62); --text-faint:rgba(235,240,255,.38);
+    --glass:rgba(255,255,255,.065); --glass-strong:rgba(22,26,40,.92); --stroke:rgba(255,255,255,.11); --fill:rgba(118,118,128,.20); --fill-2:rgba(118,118,128,.12);
+    --sep:rgba(255,255,255,.08); --shadow:0 18px 50px rgba(0,0,0,.45);
+    --accent:#0A84FF; --green:#30D158; --red:#FF453A; --amber:#FF9F0A; --purple:#BF5AF2; --teal:#64D2FF;
+    --green-dim:rgba(48,209,88,.16); --red-dim:rgba(255,69,58,.16); --amber-dim:rgba(255,159,10,.16); --accent-dim:rgba(10,132,255,.16);
+    --panel:var(--glass); --panel-2:var(--fill-2); --border:var(--stroke); --accent2:var(--accent);
+    --radius:18px;
+    --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Inter","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --font-display:var(--font); --font-body:var(--font); --font-mono:var(--font);
+    --ease:cubic-bezier(.2,.8,.2,1); --spring:cubic-bezier(.34,1.56,.64,1);
   }
-  *{ box-sizing:border-box; }
-  html,body{ margin:0; padding:0; touch-action:pan-x pan-y; }
-  body{ background:var(--bg); color:var(--text); font-family:var(--font-body); -webkit-font-smoothing:antialiased; min-height:100vh; }
-  #app{ max-width:1000px; margin:0 auto; padding:20px 16px 60px; }
-  a, button{ font-family:inherit; }
-  button{ cursor:pointer; }
-  .app-header{ margin-bottom:20px; }
-  .app-title-row{ display:flex; align-items:center; gap:10px; margin:0 0 12px; flex-wrap:wrap; }
-  .hamburger-btn{ background:var(--panel); border:1px solid var(--border); color:var(--text); border-radius:8px; width:38px; height:34px; font-size:16px; flex-shrink:0; }
-  .app-title{ font-family:var(--font-display); font-weight:700; font-size:15px; letter-spacing:.06em; text-transform:uppercase; color:var(--text-dim); flex:1; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
-  .save-status{ font-size:11px; color:var(--text-faint); text-transform:none; letter-spacing:0; font-family:var(--font-body); }
-  .header-actions{ display:flex; align-items:center; gap:10px; }
-  .hero{ background:linear-gradient(145deg,var(--panel),var(--panel-2)); border:1px solid var(--border); border-radius:var(--radius); padding:20px 22px; display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; }
-  .hero-label{ font-size:13px; color:var(--text-dim); margin-bottom:4px; }
-  .hero-value{ font-family:var(--font-mono); font-weight:600; font-size:clamp(24px,5vw,34px); letter-spacing:-0.02em; }
-  .hero-value.neg{ color:var(--red); }
-  .hero-value.pos{ color:var(--text); }
-  .hero-sub{ font-size:12px; color:var(--text-faint); font-family:var(--font-mono); }
-
-  .nav-backdrop{ position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:40; opacity:0; pointer-events:none; transition:opacity .18s ease; }
-  .nav-backdrop.open{ opacity:1; pointer-events:auto; }
-  .nav-panel{ position:fixed; top:0; left:0; bottom:0; width:230px; background:var(--panel); border-right:1px solid var(--border); z-index:41; padding:16px 10px; overflow-y:auto; transform:translateX(-100%); transition:transform .18s ease; }
-  .nav-panel.open{ transform:translateX(0); }
-  .nav-panel-title{ font-family:var(--font-display); font-weight:700; font-size:16px; padding:8px 10px 16px; letter-spacing:.04em; }
-  .nav-item{ display:block; width:100%; text-align:left; background:none; border:none; color:var(--text-dim); font-family:var(--font-display); font-weight:600; font-size:14px; padding:12px 10px; border-radius:8px; margin-bottom:2px; }
-  .nav-item.active{ color:var(--accent); background:var(--panel-2); }
-  .date-field{ grid-column:1/-1; }
-  @media (min-width:900px){
-    .hamburger-btn{ display:none; }
-    .nav-panel{ transform:translateX(0) !important; }
-    .nav-backdrop{ display:none; }
-    #app{ margin-left:230px; }
+  @media (prefers-color-scheme: light){
+    :root{
+      color-scheme: light;
+      --bg:#eef1f7; --bg-2:#f7f8fb;
+      --text:#0b0c10; --text-dim:rgba(60,60,67,.66); --text-faint:rgba(60,60,67,.42);
+      --glass:rgba(255,255,255,.62); --glass-strong:rgba(255,255,255,.93); --stroke:rgba(0,0,0,.07); --fill:rgba(118,118,128,.14); --fill-2:rgba(118,118,128,.08);
+      --sep:rgba(0,0,0,.07); --shadow:0 18px 50px rgba(30,40,80,.14);
+      --accent:#007AFF; --green:#34C759; --red:#FF3B30; --amber:#FF9500; --purple:#AF52DE; --teal:#32ADE6;
+    }
   }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; padding:0; }
+  body{ background:var(--bg); color:var(--text); font-family:var(--font); -webkit-font-smoothing:antialiased; min-height:100vh; font-size:15px; line-height:1.35; }
+  body::before{ content:''; position:fixed; inset:-20%; z-index:-1; pointer-events:none;
+    background:
+      radial-gradient(40% 35% at 15% 10%, rgba(10,132,255,.28), transparent 70%),
+      radial-gradient(35% 30% at 90% 20%, rgba(191,90,242,.22), transparent 70%),
+      radial-gradient(45% 40% at 70% 95%, rgba(48,209,88,.14), transparent 70%),
+      linear-gradient(180deg, var(--bg-2), var(--bg));
+    filter:saturate(120%); }
+  @media (prefers-color-scheme: light){ body::before{ background:
+      radial-gradient(40% 35% at 15% 10%, rgba(0,122,255,.16), transparent 70%),
+      radial-gradient(35% 30% at 90% 20%, rgba(175,82,222,.12), transparent 70%),
+      radial-gradient(45% 40% at 70% 95%, rgba(52,199,89,.10), transparent 70%),
+      linear-gradient(180deg, var(--bg-2), var(--bg)); } }
+  button{ font-family:inherit; cursor:pointer; color:inherit; }
+  :focus-visible{ outline:2px solid var(--accent); outline-offset:2px; border-radius:10px; }
+  .glass{ background:var(--glass); -webkit-backdrop-filter:blur(24px) saturate(170%); backdrop-filter:blur(24px) saturate(170%); border:1px solid var(--stroke); }
+  .tnum{ font-variant-numeric:tabular-nums; }
 
-  .section-title{ font-family:var(--font-display); font-weight:600; font-size:16px; margin:24px 0 10px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
-  .section-title:first-child{ margin-top:0; }
-  .grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:10px; }
-  .grid-2{ display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; }
-  .card{ background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:14px 16px; margin-bottom:12px; }
-  .mini-card{ background:var(--panel); border:1px solid var(--border); border-left:3px solid var(--border); border-radius:10px; padding:12px 14px; }
-  .mini-card .name{ font-size:12px; color:var(--text-dim); margin-bottom:6px; display:flex; align-items:center; gap:6px; }
-  .mini-card .val{ font-family:var(--font-mono); font-weight:600; font-size:17px; }
-  .mini-card .val.neg{ color:var(--red); }
-  .owner-dot{ width:8px; height:8px; border-radius:50%; display:inline-block; flex-shrink:0; }
-  .empty{ color:var(--text-faint); font-size:13px; padding:18px 4px; border:1px dashed var(--border); border-radius:var(--radius); text-align:center; }
-  form.inline-form{ background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:14px; display:grid; gap:10px; margin-bottom:16px; }
-  .form-row{ display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); }
+  #app{ max-width:720px; margin:0 auto; padding:0 16px calc(120px + env(safe-area-inset-bottom)); }
+
+  /* ---------- topo ---------- */
+  .top{ position:sticky; top:0; z-index:30; margin:0 -16px; padding:calc(10px + env(safe-area-inset-top)) 16px 6px; transition:background .25s, border-color .25s; border-bottom:1px solid transparent; }
+  body.scrolled .top{ background:var(--glass-strong); -webkit-backdrop-filter:blur(24px) saturate(170%); backdrop-filter:blur(24px) saturate(170%); border-bottom-color:var(--sep); }
+  .top-bar{ display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:36px; }
+  .top-hello{ font-size:13px; color:var(--text-dim); font-weight:500; }
+  .top-actions{ display:flex; align-items:center; gap:8px; }
+  .save-pill{ font-size:11px; color:var(--text-dim); padding:4px 9px; border-radius:999px; background:var(--fill-2); white-space:nowrap; }
+  .save-pill:empty{ display:none; }
+  .large-title{ font-size:34px; font-weight:800; letter-spacing:-.02em; margin:4px 0 8px; transition:font-size .25s var(--ease); }
+  body.scrolled .large-title{ font-size:22px; margin:2px 0 4px; }
+  .round-btn{ width:36px; height:36px; border-radius:50%; border:none; background:var(--fill); display:inline-flex; align-items:center; justify-content:center; color:var(--text); transition:transform .15s var(--ease), background .2s; flex-shrink:0; }
+  .round-btn:active{ transform:scale(.9); }
+  .round-btn.add{ background:var(--accent); color:#fff; box-shadow:0 6px 18px rgba(10,132,255,.4); }
+  .round-btn svg{ width:18px; height:18px; }
+  .avatar{ width:36px; height:36px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; color:#fff; background:var(--c, var(--accent)); border:none; flex-shrink:0; box-shadow:inset 0 0 0 1px rgba(255,255,255,.18); }
+  .avatar.xs{ width:18px; height:18px; font-size:10px; }
+  .avatar.lg{ width:64px; height:64px; font-size:26px; }
+  .temp-banner{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:12px 14px; border-radius:14px; margin:8px 0; background:var(--amber-dim); color:var(--amber); font-size:13px; }
+
+  /* ---------- barra de abas ---------- */
+  .tabbar{ position:fixed; left:50%; transform:translateX(-50%); bottom:calc(12px + env(safe-area-inset-bottom)); z-index:40; display:flex; gap:4px; padding:6px; border-radius:26px; width:min(380px, calc(100% - 32px)); box-shadow:var(--shadow); background:var(--glass-strong); }
+  .tab{ flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; padding:7px 4px 6px; border:none; background:none; border-radius:20px; color:var(--text-dim); font-size:11px; font-weight:600; transition:color .2s, background .25s var(--ease); }
+  .tab svg{ width:23px; height:23px; transition:transform .25s var(--spring); }
+  .tab.active{ color:var(--accent); background:var(--accent-dim); }
+  .tab.active svg{ transform:scale(1.08); }
+  .tab:active svg{ transform:scale(.88); }
+  .fab{ position:fixed; z-index:41; right:max(16px, calc(50% - 360px + 16px)); bottom:calc(88px + env(safe-area-inset-bottom)); width:56px; height:56px; border-radius:50%; border:none; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; box-shadow:0 10px 30px rgba(10,132,255,.45); transition:transform .2s var(--spring); }
+  .fab svg{ width:26px; height:26px; }
+  .fab:active{ transform:scale(.9) rotate(90deg); }
+
+  /* ---------- mes ---------- */
+  .month-bar{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin:4px 0 14px; }
+  .month-title{ text-align:center; flex:1; border:none; background:none; padding:4px; }
+  .mt-month{ font-size:20px; font-weight:700; letter-spacing:-.01em; text-transform:capitalize; }
+  .mt-year{ font-size:12px; color:var(--text-dim); font-weight:600; }
+  .today-pill{ display:inline-block; margin-top:4px; font-size:11px; font-weight:600; color:var(--accent); background:var(--accent-dim); padding:3px 9px; border-radius:999px; }
+
+  /* ---------- resumo ---------- */
+  .hero{ display:flex; align-items:center; gap:18px; padding:18px; border-radius:24px; box-shadow:var(--shadow); }
+  .ring{ position:relative; width:84px; height:84px; flex-shrink:0; }
+  .ring svg{ width:84px; height:84px; transform:rotate(-90deg); }
+  .ring .bg{ stroke:var(--fill); }
+  .ring .fg{ stroke:var(--accent); stroke-linecap:round; transition:stroke-dashoffset .9s var(--ease), stroke .4s; }
+  .ring.done .fg{ stroke:var(--green); }
+  .ring-label{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:700; font-size:18px; }
+  .ring-label small{ font-size:10px; color:var(--text-dim); font-weight:600; margin-top:-2px; }
+  .hero-info{ min-width:0; }
+  .hero-label{ font-size:13px; color:var(--text-dim); font-weight:600; }
+  .hero-amount{ font-size:32px; font-weight:800; letter-spacing:-.02em; line-height:1.1; margin:2px 0 4px; }
+  .hero-amount.done{ color:var(--green); }
+  .hero-sub{ font-size:13px; color:var(--text-dim); }
+  .pills{ display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; margin:12px -16px 4px; padding:0 16px; }
+  .pills::-webkit-scrollbar{ display:none; }
+  .pill{ flex-shrink:0; white-space:nowrap; }
+  .pill{ display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; padding:7px 11px; border-radius:999px; background:var(--glass); border:1px solid var(--stroke); color:var(--text); }
+  .pill .k{ color:var(--text-dim); font-weight:500; }
+  .pill.green{ color:var(--green); } .pill.amber{ color:var(--amber); } .pill.red{ color:var(--red); }
+
+  /* ---------- filtros ---------- */
+  .filters{ display:flex; flex-direction:column; gap:10px; margin:18px 0 6px; }
+  .seg{ display:flex; background:var(--fill); border-radius:12px; padding:3px; gap:2px; }
+  .seg button{ flex:1; border:none; background:none; padding:7px 6px; border-radius:9px; font-size:13px; font-weight:600; color:var(--text-dim); transition:background .25s var(--ease), color .2s, box-shadow .25s; }
+  .seg button.active{ background:var(--glass-strong); color:var(--text); box-shadow:0 2px 8px rgba(0,0,0,.18); }
+  .chips{ display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; align-items:center; }
+  .chips::-webkit-scrollbar{ display:none; }
+  .chip{ display:inline-flex; align-items:center; gap:6px; border:1px solid var(--stroke); background:var(--glass); padding:6px 12px 6px 6px; border-radius:999px; font-size:13px; font-weight:600; white-space:nowrap; transition:background .2s, border-color .2s, transform .15s; }
+  .chip.plain{ padding:6px 12px; }
+  .chip.active{ background:var(--accent-dim); border-color:var(--accent); color:var(--accent); }
+  .chip:active{ transform:scale(.96); }
+  .chip.sort{ margin-left:auto; }
+
+  /* ---------- grupos e linhas ---------- */
+  .group{ margin-top:18px; }
+  .group-head{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; padding:0 4px 8px; font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--text-dim); background:none; border:none; width:100%; text-align:left; }
+  .group-head .meta{ font-weight:600; text-transform:none; letter-spacing:0; color:var(--text-faint); }
+  .group-head .chev{ display:inline-block; transition:transform .3s var(--ease); margin-left:6px; }
+  .group.collapsed .group-head .chev{ transform:rotate(-90deg); }
+  .group.late .group-head{ color:var(--red); }
+  .group-body{ display:grid; grid-template-rows:1fr; transition:grid-template-rows .35s var(--ease), opacity .3s; }
+  .group.collapsed .group-body{ grid-template-rows:0fr; opacity:0; }
+  .group-inner{ overflow:hidden; display:flex; flex-direction:column; gap:8px; }
+  .row{ display:grid; grid-template-columns:1fr auto; align-items:center; border-radius:18px; position:relative; overflow:hidden; transition:transform .2s var(--ease), opacity .3s; }
+  .row::before{ content:''; position:absolute; left:0; top:12px; bottom:12px; width:3px; border-radius:3px; background:var(--owner, transparent); opacity:.9; }
+  .row-main{ display:flex; align-items:center; gap:12px; padding:12px 6px 12px 14px; min-width:0; cursor:pointer; }
+  .row-main:active{ opacity:.7; }
+  .date-chip{ width:44px; flex-shrink:0; border-radius:12px; overflow:hidden; text-align:center; background:var(--fill-2); }
+  .date-chip span{ display:block; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; padding:2px 0; background:var(--fill); color:var(--text-dim); }
+  .date-chip b{ display:block; font-size:19px; font-weight:700; padding:3px 0 4px; }
+  .date-chip.late span{ background:var(--red); color:#fff; } .date-chip.late b{ color:var(--red); }
+  .date-chip.soon span{ background:var(--amber); color:#fff; }
+  .date-chip.today span{ background:var(--accent); color:#fff; } .date-chip.today b{ color:var(--accent); }
+  .date-chip.paid{ opacity:.55; }
+  .row-info{ flex:1; min-width:0; }
+  .row-title{ font-size:15.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:color .3s; }
+  .row-sub{ font-size:12.5px; color:var(--text-dim); margin-top:2px; display:flex; align-items:center; gap:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row-sub .late{ color:var(--red); font-weight:600; } .row-sub .soon{ color:var(--amber); font-weight:600; }
+  .row-amount{ font-size:15px; font-weight:700; white-space:nowrap; text-align:right; padding-left:4px; }
+  .row-amount.in{ color:var(--green); }
+  .row-amount .muted{ font-size:12px; font-weight:600; color:var(--text-faint); }
+  .mini-btn{ border:none; background:var(--accent-dim); color:var(--accent); font-size:12px; font-weight:700; padding:6px 10px; border-radius:999px; white-space:nowrap; }
+  .check{ width:44px; height:44px; margin-right:8px; border:none; background:none; display:flex; align-items:center; justify-content:center; padding:0; }
+  .check i{ width:28px; height:28px; border-radius:50%; border:2px solid var(--text-faint); display:flex; align-items:center; justify-content:center; transition:background .25s, border-color .25s, transform .3s var(--spring); }
+  .check svg{ width:16px; height:16px; color:#fff; opacity:0; transform:scale(.4); transition:opacity .2s, transform .3s var(--spring); }
+  .check.on i{ background:var(--green); border-color:var(--green); }
+  .check.on svg{ opacity:1; transform:scale(1); }
+  .check:disabled{ opacity:.45; cursor:default; }
+  .check:not(:disabled):active i{ transform:scale(.85); }
+  .row.paid .row-title{ color:var(--text-dim); }
+  .row.checking .check i{ background:var(--green); border-color:var(--green); transform:scale(1.15); }
+  .row.checking .check svg{ opacity:1; transform:scale(1); }
+  .row.checking{ animation:rowDone .55s .2s var(--ease) forwards; }
+  @keyframes rowDone{ to{ opacity:0; transform:translateX(24px) scale(.98); } }
+  .row-more{ grid-column:1 / -1; display:grid; grid-template-rows:0fr; transition:grid-template-rows .35s var(--ease); }
+  .row.open .row-more, .cc-wrap.open .row-more{ grid-template-rows:1fr; }
+  .row-more-inner{ overflow:hidden; }
+  .details{ padding:2px 14px 14px 70px; display:flex; flex-direction:column; gap:10px; opacity:0; transform:translateY(-4px); transition:opacity .25s .05s, transform .3s var(--ease); }
+  .row.open .details, .cc-wrap.open .details{ opacity:1; transform:none; }
+  .kv{ display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:13px; }
+  .kv dt{ color:var(--text-dim); } .kv dd{ margin:0; font-weight:500; }
+  .actions{ display:flex; gap:8px; flex-wrap:wrap; }
+  .actions .btn{ padding:8px 12px; font-size:13px; }
+
+  .empty-state{ text-align:center; padding:40px 20px; color:var(--text-dim); }
+  .empty-state svg{ width:64px; height:64px; opacity:.5; margin-bottom:8px; }
+  .empty-state h3{ margin:6px 0 4px; color:var(--text); font-size:17px; }
+  .foot-note{ font-size:12px; color:var(--text-faint); text-align:center; margin:22px 10px 0; line-height:1.5; }
+
+  /* ---------- cartoes ---------- */
+  .cards-list{ display:flex; flex-direction:column; gap:16px; }
+  .cc-wrap{ border-radius:22px; }
+  .cc{ position:relative; aspect-ratio:1.75; max-height:210px; width:100%; border-radius:22px; padding:18px 20px; color:#fff; overflow:hidden; cursor:pointer;
+    background:linear-gradient(135deg, var(--c1) 0%, color-mix(in srgb, var(--c1) 45%, #0b0b14) 100%);
+    box-shadow:0 16px 40px color-mix(in srgb, var(--c1) 35%, transparent), inset 0 0 0 1px rgba(255,255,255,.18); display:flex; flex-direction:column; justify-content:space-between; transition:transform .25s var(--ease); }
+  .cc:active{ transform:scale(.985); }
+  .cc::after{ content:''; position:absolute; inset:0; background:radial-gradient(120% 80% at 100% 0%, rgba(255,255,255,.28), transparent 50%), radial-gradient(80% 60% at 0% 100%, rgba(0,0,0,.25), transparent 60%); pointer-events:none; }
+  .cc-top{ display:flex; justify-content:space-between; align-items:flex-start; position:relative; z-index:1; }
+  .cc-name{ font-size:22px; font-weight:800; letter-spacing:-.01em; }
+  .cc-owner{ font-size:13px; opacity:.85; font-weight:600; margin-top:2px; }
+  .cc-chip{ width:40px; height:30px; border-radius:7px; background:linear-gradient(135deg,#f7e3a1,#c9a54a); box-shadow:inset 0 0 0 1px rgba(0,0,0,.15); }
+  .cc-bottom{ display:flex; gap:26px; position:relative; z-index:1; }
+  .cc-bottom small{ display:block; font-size:10px; text-transform:uppercase; letter-spacing:.08em; opacity:.75; font-weight:700; }
+  .cc-bottom b{ font-size:17px; font-weight:700; }
+  .cc-status{ margin:-14px 10px 0; padding:22px 14px 12px; border-radius:0 0 18px 18px; display:flex; align-items:center; gap:10px; justify-content:space-between; font-size:13px; }
+  .cc-status .st{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .cc-status .st b{ font-size:14px; }
+  .cc-status .st span{ color:var(--text-dim); }
+  .cc-wrap .details{ padding:12px 10px 4px; }
+  .inv-list{ display:flex; flex-direction:column; gap:6px; }
+  .inv{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:14px; background:var(--fill-2); font-size:13px; }
+  .inv b{ font-weight:600; } .inv span{ color:var(--text-dim); font-size:12px; display:block; }
+
+  /* ---------- ajustes (lista iOS) ---------- */
+  .profile-card{ display:flex; align-items:center; gap:14px; padding:16px; border-radius:22px; margin:6px 0 22px; cursor:pointer; border:1px solid var(--stroke); background:var(--glass); width:100%; text-align:left; }
+  .profile-card .pn{ font-size:19px; font-weight:700; } .profile-card .pu{ font-size:13px; color:var(--text-dim); }
+  .ios-title{ font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--text-dim); font-weight:600; margin:22px 16px 8px; }
+  .ios-group{ border-radius:16px; overflow:hidden; }
+  .ios-row{ display:flex; align-items:center; gap:12px; padding:12px 14px; width:100%; border:none; background:none; text-align:left; font-size:15.5px; position:relative; min-height:50px; }
+  .ios-row + .ios-row::before{ content:''; position:absolute; top:0; left:56px; right:0; height:1px; background:var(--sep); }
+  .ios-row:active{ background:var(--fill-2); }
+  .ios-ico{ width:30px; height:30px; border-radius:8px; display:flex; align-items:center; justify-content:center; color:#fff; flex-shrink:0; }
+  .ios-ico svg{ width:18px; height:18px; }
+  .ios-label{ flex:1; min-width:0; }
+  .ios-label small{ display:block; font-size:12px; color:var(--text-dim); margin-top:1px; }
+  .ios-value{ color:var(--text-dim); font-size:14px; }
+  .ios-chev{ color:var(--text-faint); font-size:18px; }
+  .ios-row.danger{ color:var(--red); }
+
+  /* ---------- janelas (sheet) ---------- */
+  .modal-backdrop{ position:fixed; inset:0; z-index:60; background:rgba(0,0,0,.42); display:flex; align-items:flex-end; justify-content:center; }
+  .modal-box{ width:100%; max-width:600px; max-height:92vh; overflow-y:auto; overscroll-behavior:contain; border-radius:26px 26px 0 0; padding:8px 18px calc(22px + env(safe-area-inset-bottom)); background:var(--glass-strong); -webkit-backdrop-filter:blur(30px) saturate(180%); backdrop-filter:blur(30px) saturate(180%); border:1px solid var(--stroke); border-bottom:none; box-shadow:var(--shadow); }
+  .grabber{ width:38px; height:5px; border-radius:3px; background:var(--fill); margin:4px auto 10px; }
+  .modal-head{ display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:14px; font-size:18px; font-weight:700; }
+  .modal-close{ width:30px; height:30px; border-radius:50%; border:none; background:var(--fill); color:var(--text-dim); font-size:18px; line-height:1; flex-shrink:0; }
+  @media (min-width:700px){
+    .modal-backdrop{ align-items:center; padding:24px; }
+    .modal-box{ border-radius:26px; border-bottom:1px solid var(--stroke); padding-bottom:22px; }
+    .grabber{ display:none; }
+  }
+  .modal-backdrop.enter{ animation:fadeIn .25s ease both; }
+  .modal-backdrop.enter .modal-box{ animation:sheetUp .42s var(--ease) both; }
+  .modal-backdrop.leaving{ animation:fadeOut .2s ease both; }
+  .modal-backdrop.leaving .modal-box{ animation:sheetDown .2s ease both; }
+  @keyframes fadeIn{ from{ opacity:0; } } @keyframes fadeOut{ to{ opacity:0; } }
+  @keyframes sheetUp{ from{ transform:translateY(60px); opacity:.4; } }
+  @keyframes sheetDown{ to{ transform:translateY(40px); opacity:0; } }
+
+  /* ---------- formularios ---------- */
+  form.inline-form{ display:grid; gap:12px; margin:0; }
+  .form-row{ display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
   .form-row > div{ min-width:0; }
-  label{ font-size:11px; color:var(--text-dim); display:block; margin-bottom:4px; text-transform:uppercase; letter-spacing:.04em; }
-  input, select{ width:100%; background:var(--bg); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:9px 10px; font-size:14px; font-family:var(--font-body); min-width:0; }
-  input[type="number"]{ font-family:var(--font-mono); }
-  input[type="date"]{ min-width:0; -webkit-appearance:none; appearance:none; }
-  input[type="color"]{ padding:2px; height:36px; }
-  .checkbox-row{ display:flex; align-items:center; gap:8px; }
-  .checkbox-row input{ width:auto; }
-  .checkbox-row label{ margin:0; text-transform:none; font-size:13px; color:var(--text); }
-  .btn{ border-radius:8px; padding:9px 16px; font-size:13px; font-weight:600; border:1px solid var(--border); background:var(--panel-2); color:var(--text); }
-  .btn-primary{ background:var(--green); border-color:var(--green); color:#04241A; }
-  .btn-ghost{ background:none; border:1px solid var(--border); color:var(--text-dim); }
-  .btn-small{ padding:6px 12px; font-size:12px; }
-  .form-actions{ display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
-  .list{ display:flex; flex-direction:column; gap:8px; }
-  .list-item{ background:var(--panel); border:1px solid var(--border); border-left:3px solid var(--border); border-radius:10px; padding:10px 12px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-  .li-main{ flex:1; min-width:160px; }
-  .li-title{ font-size:14px; font-weight:500; }
-  .li-sub{ font-size:12px; color:var(--text-dim); margin-top:2px; }
-  .li-value{ font-family:var(--font-mono); font-weight:600; font-size:14px; white-space:nowrap; }
-  .li-value.saida{ color:var(--red); }
-  .li-value.entrada{ color:var(--green); }
-  .li-value.presente, .li-value.investimento, .li-value.transfer{ color:var(--accent2); }
-  .li-actions{ display:flex; gap:6px; flex-wrap:wrap; }
-  .icon-btn{ background:none; border:1px solid var(--border); color:var(--text-faint); border-radius:7px; padding:5px 10px; font-size:12px; font-family:var(--font-body); }
-  .icon-btn.danger{ color:var(--red); }
-  .icon-btn.confirm{ color:#fff; background:var(--red); border-color:var(--red); font-weight:700; }
-  .badge{ font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; padding:3px 8px; border-radius:999px; white-space:nowrap; }
-  .badge.late{ background:var(--red-dim); color:var(--red); }
-  .badge.soon{ background:var(--amber-dim); color:var(--amber); }
-  .badge.upcoming{ background:var(--panel-2); color:var(--text-dim); border:1px solid var(--border); }
-  .badge.paid{ background:var(--green-dim); color:var(--green); }
-  .badge.receive{ background:transparent; color:var(--green); border:1px solid var(--green-dim); }
-  .owner-tag{ font-size:10px; font-weight:600; padding:2px 7px; border-radius:999px; margin-left:6px; border:1px solid; white-space:nowrap; }
-  .tag{ font-size:10px; padding:2px 7px; border-radius:999px; background:var(--panel-2); color:var(--text-dim); border:1px solid var(--border); margin-left:6px; }
-  .report-row{ display:grid; gap:6px; margin-bottom:12px; }
-  .report-head{ display:flex; justify-content:space-between; font-size:13px; }
-  .report-cat{ font-weight:500; }
-  .report-val{ font-family:var(--font-mono); color:var(--text-dim); }
-  .bar-track{ height:8px; background:var(--panel-2); border-radius:999px; overflow:hidden; border:1px solid var(--border); }
-  .bar-fill{ height:100%; background:linear-gradient(90deg,var(--accent),var(--green)); }
-  .bar-fill.over{ background:linear-gradient(90deg,var(--amber),var(--red)); }
-  .month-picker{ display:flex; align-items:center; gap:8px; margin-bottom:0; }
-  .month-picker button{ background:var(--panel); border:1px solid var(--border); color:var(--text); border-radius:8px; width:34px; height:30px; font-size:13px; }
-  .month-picker .label{ font-family:var(--font-mono); font-weight:600; font-size:14px; min-width:120px; text-align:center; }
-  .month-picker .label::first-letter{ text-transform:uppercase; }
-  .settings-block{ margin-top:30px; padding-top:16px; border-top:1px solid var(--border); }
-  .settings-note{ font-size:12px; color:var(--text-faint); margin-bottom:10px; }
-  .loading, .setup-notice{ text-align:center; color:var(--text-dim); padding:60px 20px; font-size:13px; }
-  .setup-notice code{ background:var(--panel); border:1px solid var(--border); padding:2px 6px; border-radius:5px; font-family:var(--font-mono); }
-  .export-status{ font-size:12px; color:var(--text-dim); margin-top:8px; }
-  .export-surface{ background:var(--bg); padding:6px; border-radius:8px; }
-  .chart-wrap{ background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:14px; }
-  .chart-wrap canvas{ max-height:260px; }
-  .summary-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin-bottom:16px; }
-  .autocomplete-hint{ font-size:11px; color:var(--accent); margin-top:4px; }
-  .card-head{ display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px; cursor:pointer; }
-  .expand-btn{ background:var(--panel-2); border:1px solid var(--border); color:var(--text-dim); border-radius:7px; width:30px; height:30px; font-size:13px; flex-shrink:0; }
-  .modal-backdrop{ position:fixed; inset:0; background:rgba(0,0,0,.62); z-index:60; display:flex; align-items:flex-start; justify-content:center; padding:48px 12px 24px; overflow-y:auto; }
-  .modal-box{ background:var(--bg); border:1px solid var(--border); border-radius:14px; width:100%; max-width:640px; padding:16px; box-shadow:0 20px 60px rgba(0,0,0,.5); }
-  .modal-head{ display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; font-family:var(--font-display); font-weight:600; font-size:16px; }
-  .modal-box form.inline-form{ margin-bottom:0; }
-  .modal-close{ background:none; border:1px solid var(--border); color:var(--text-dim); border-radius:8px; width:32px; height:32px; font-size:16px; flex-shrink:0; }
-  .title-actions{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  .btn-danger{ background:var(--red); border-color:var(--red); color:#fff; }
+  label{ font-size:12px; color:var(--text-dim); display:block; margin:0 0 5px 4px; font-weight:600; }
+  input, select{ width:100%; background:var(--fill); border:1px solid transparent; color:var(--text); border-radius:12px; padding:12px 13px; font-size:16px; font-family:var(--font); min-width:0; transition:border-color .2s, background .2s; -webkit-appearance:none; appearance:none; }
+  select{ background-image:linear-gradient(45deg, transparent 50%, var(--text-dim) 50%), linear-gradient(135deg, var(--text-dim) 50%, transparent 50%); background-position:calc(100% - 18px) 52%, calc(100% - 13px) 52%; background-size:5px 5px; background-repeat:no-repeat; padding-right:32px; }
+  input:focus, select:focus{ outline:none; border-color:var(--accent); background:var(--fill-2); }
+  input[type="color"]{ padding:4px; height:44px; }
+  input[type="number"]{ font-variant-numeric:tabular-nums; }
+  .checkbox-row{ display:flex; align-items:center; gap:8px; } .checkbox-row input{ width:auto; }
+  .settings-note{ font-size:12.5px; color:var(--text-dim); line-height:1.45; }
+  .btn{ border-radius:12px; padding:11px 18px; font-size:15px; font-weight:600; border:none; background:var(--fill); color:var(--text); transition:transform .15s var(--ease), opacity .2s; }
+  .btn:active{ transform:scale(.97); }
+  .btn-primary{ background:var(--accent); color:#fff; }
+  .btn-ghost{ background:var(--fill); color:var(--text); }
+  .btn-danger{ background:var(--red); color:#fff; }
+  .btn-small{ padding:8px 13px; font-size:13px; }
   .btn:disabled{ opacity:.4; cursor:not-allowed; }
-  @media (max-width:480px){ .hero{ padding:16px; } .modal-backdrop{ padding:12px 8px; } }
+  .form-actions{ display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; margin-top:4px; }
+  .form-actions .btn{ flex:1; max-width:220px; }
+  .icon-btn{ border:none; background:var(--fill); color:var(--text); border-radius:10px; padding:8px 12px; font-size:13px; font-weight:600; }
+  .icon-btn.danger{ color:var(--red); }
+  .icon-btn.confirm{ color:#fff; background:var(--red); }
+  .badge{ font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; padding:3px 8px; border-radius:999px; white-space:nowrap; }
+  .badge.late{ background:var(--red-dim); color:var(--red); } .badge.soon{ background:var(--amber-dim); color:var(--amber); }
+  .badge.upcoming{ background:var(--fill); color:var(--text-dim); } .badge.paid{ background:var(--green-dim); color:var(--green); } .badge.receive{ color:var(--green); border:1px solid var(--green-dim); }
+  .tag{ font-size:11px; padding:2px 8px; border-radius:999px; background:var(--fill); color:var(--text-dim); margin-left:6px; font-weight:600; }
+  .list{ display:flex; flex-direction:column; gap:8px; }
+  .list-item{ background:var(--fill-2); border-radius:14px; padding:12px 14px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .li-main{ flex:1; min-width:150px; } .li-title{ font-size:15px; font-weight:600; } .li-sub{ font-size:12.5px; color:var(--text-dim); margin-top:2px; }
+  .li-actions{ display:flex; gap:6px; flex-wrap:wrap; }
+  .li-value{ font-weight:700; white-space:nowrap; }
+  .owner-dot{ width:8px; height:8px; border-radius:50%; display:inline-block; }
+  .empty{ color:var(--text-dim); font-size:13px; padding:18px; text-align:center; border-radius:14px; background:var(--fill-2); }
+  .loading, .setup-notice{ text-align:center; color:var(--text-dim); padding:80px 20px; font-size:14px; }
+  .setup-notice code{ background:var(--fill); padding:2px 6px; border-radius:5px; }
+  .temp-pass{ font-size:28px; font-weight:800; text-align:center; padding:18px; margin:12px 0; background:var(--fill-2); border-radius:14px; user-select:all; letter-spacing:.02em; }
+
+  /* ---------- login ---------- */
+  .auth{ max-width:400px; margin:0 auto; padding:calc(60px + env(safe-area-inset-top)) 4px 40px; }
+  .auth-logo{ width:72px; height:72px; border-radius:20px; margin:0 auto 14px; display:flex; align-items:center; justify-content:center; color:#fff; background:linear-gradient(135deg, var(--accent), var(--purple)); box-shadow:0 14px 40px rgba(10,132,255,.4); }
+  .auth-logo svg{ width:36px; height:36px; }
+  .auth h1{ text-align:center; font-size:28px; font-weight:800; margin:0 0 4px; letter-spacing:-.02em; }
+  .auth p.sub{ text-align:center; color:var(--text-dim); margin:0 0 22px; font-size:14px; }
+  .auth .card-glass{ padding:18px; border-radius:24px; box-shadow:var(--shadow); }
+  .auth .seg{ margin-bottom:16px; }
+  .err{ font-size:13px; color:var(--red); }
+
+  /* ---------- toast ---------- */
+  .toast{ position:fixed; left:50%; bottom:calc(96px + env(safe-area-inset-bottom)); transform:translate(-50%, 30px); opacity:0; z-index:70; display:flex; align-items:center; gap:14px; padding:10px 10px 10px 16px; border-radius:16px; box-shadow:var(--shadow); background:var(--glass-strong); font-size:14px; font-weight:500; transition:transform .35s var(--spring), opacity .25s; pointer-events:none; width:max-content; max-width:calc(100% - 32px); }
+  .toast span{ flex:1; min-width:0; }
+  .toast.show{ transform:translate(-50%, 0); opacity:1; pointer-events:auto; }
+  .toast button{ border:none; background:var(--accent-dim); color:var(--accent); font-weight:700; padding:7px 12px; border-radius:10px; font-size:13px; }
+
+  /* ---------- animacoes de entrada ---------- */
+  main.anim-fade .stagger{ animation:fadeUp .45s var(--ease) both; animation-delay:calc(var(--i,0) * 35ms); }
+  main.anim-left .stagger{ animation:slideL .4s var(--ease) both; animation-delay:calc(var(--i,0) * 25ms); }
+  main.anim-right .stagger{ animation:slideR .4s var(--ease) both; animation-delay:calc(var(--i,0) * 25ms); }
+  @keyframes fadeUp{ from{ opacity:0; transform:translateY(10px); } }
+  @keyframes slideL{ from{ opacity:0; transform:translateX(28px); } }
+  @keyframes slideR{ from{ opacity:0; transform:translateX(-28px); } }
+  @media (prefers-reduced-motion: reduce){
+    *, *::before, *::after{ animation-duration:.001ms !important; animation-delay:0s !important; transition-duration:.001ms !important; }
+  }
+  @media (max-width:420px){
+    .hero{ gap:14px; padding:16px; } .hero-amount{ font-size:28px; } .ring, .ring svg{ width:74px; height:74px; }
+    .details{ padding-left:14px; }
+  }
 </style>
 </head>
 <body>
@@ -218,7 +395,13 @@
     users: [],
     profileMsg: '',
     passwordMsg: '',
-    codeMsg: ''
+    codeMsg: '',
+    expandedRows: {},
+    showPaid: false,
+    vFilter: 'tudo',
+    vSort: 'data',
+    modalBack: null,
+    anim: 'fade'
   };
   state.txDraft = freshTxDraft();
   state.billDraft = freshBillDraft();
@@ -652,7 +835,7 @@
 
   // ---------- persistence ----------
   function setSaveStatus(msg){ state.saveStatus = msg; var el = document.getElementById('save-status'); if(el){ el.textContent = msg; el.style.color = /^Erro/.test(msg) ? 'var(--red)' : ''; } }
-  var EPHEMERAL_KEYS = ['editing','confirmingDeleteKey','payingCycle','launchingBillId','txDraft','billDraft','navOpen','expandedCards','billsMonth','saveStatus','vencimentosMonth','modal','backups','me','users','profileMsg','passwordMsg','codeMsg','tempPass','syncMsg','invoiceEdit','removeUser','restoreId'];
+  var EPHEMERAL_KEYS = ['editing','confirmingDeleteKey','payingCycle','launchingBillId','txDraft','billDraft','navOpen','expandedCards','billsMonth','saveStatus','vencimentosMonth','modal','backups','me','users','profileMsg','passwordMsg','codeMsg','tempPass','syncMsg','invoiceEdit','expandedRows','showPaid','vFilter','vSort','modalBack','anim','removeUser','restoreId'];
 
   // ---------- login: usuario + senha; o aparelho guarda so um "token" de sessao ----------
   var TOKEN_KEY = 'jetro_token';
@@ -685,39 +868,6 @@
   };
   function errMsg(code){ return ERR_MSG[code] || ('Erro: ' + (code || 'sem resposta')); }
 
-  function renderLogin(msg, mode){
-    mode = mode || 'entrar';
-    var criar = mode === 'criar';
-    var html = '<div style="max-width:380px;margin:50px auto;">'
-      + '<div class="nav-panel-title" style="text-align:center;font-size:22px;">JETRO</div>'
-      + '<div class="li-actions" style="justify-content:center;margin-bottom:12px;">'
-      +   '<button type="button" class="btn btn-small '+(criar?'btn-ghost':'btn-primary')+'" data-action="login-mode" data-mode="entrar">Entrar</button>'
-      +   '<button type="button" class="btn btn-small '+(criar?'btn-primary':'btn-ghost')+'" data-action="login-mode" data-mode="criar">Criar conta</button>'
-      + '</div>';
-    if(!criar){
-      html += '<form class="inline-form" data-form="login">'
-        + '<div><label>Usuário</label><input type="text" name="usuario" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex.: gui.silva" autofocus></div>'
-        + '<div><label>Senha</label><input type="password" name="senha" required autocomplete="current-password"></div>'
-        + (msg ? '<div style="font-size:12px;color:var(--red);">'+esc(msg)+'</div>' : '')
-        + '<div class="form-actions"><button type="submit" class="btn btn-primary">Entrar</button></div>'
-        + '</form>';
-    }else{
-      html += '<form class="inline-form" data-form="signup">'
-        + '<div><label>Seu nome</label><input type="text" name="nome" required maxlength="40" placeholder="ex.: Guilherme"></div>'
-        + '<div class="settings-note" style="margin:-4px 0 0;">Use o mesmo nome que já aparece como titular das contas e cartões, para manter cores e filtros.</div>'
-        + '<div><label>Usuário (para entrar)</label><input type="text" name="usuario" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex.: gui.silva"></div>'
-        + '<div class="form-row"><div><label>Senha</label><input type="password" name="senha" required minlength="6" autocomplete="new-password"></div>'
-        + '<div><label>Repita a senha</label><input type="password" name="senha2" required minlength="6" autocomplete="new-password"></div></div>'
-        + '<div><label>Código da família</label><input type="password" name="codigo" required autocomplete="off"></div>'
-        + '<div class="settings-note" style="margin:-4px 0 0;">É a senha antiga do app (APP_SENHA no Apps Script). Só quem sabe o código consegue criar uma conta.</div>'
-        + (msg ? '<div style="font-size:12px;color:var(--red);">'+esc(msg)+'</div>' : '')
-        + '<div class="form-actions"><button type="submit" class="btn btn-primary">Criar conta e entrar</button></div>'
-        + '</form>';
-    }
-    html += '</div>';
-    document.getElementById('app').innerHTML = html;
-  }
-
   function api(acao, extra){
     var body = Object.assign({ acao:acao, token:getToken() }, extra || {});
     return fetch(CONFIG.API_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(body) })
@@ -740,6 +890,7 @@
     if(!antigo || antigo === novo) return;
     state.accounts.forEach(function(a){ if(a.titular === antigo) a.titular = novo; });
     state.cards.forEach(function(c){ if(c.titular === antigo) c.titular = novo; });
+    state.fixedBills.forEach(function(b){ if(b.titular === antigo) b.titular = novo; });
     if(state.titularColors[antigo] && !state.titularColors[novo]) state.titularColors[novo] = state.titularColors[antigo];
     delete state.titularColors[antigo];
     if(state.filterTitular === antigo) state.filterTitular = novo;
@@ -900,31 +1051,9 @@
   // ---------- shared render bits ----------
   function optionsHTML(list, selected){ return list.map(function(v){ return '<option value="'+esc(v)+'" '+(v===selected?'selected':'')+'>'+esc(v)+'</option>'; }).join(''); }
 
-  function sidebarHTML(){
-    var openCls = state.navOpen ? ' open' : '';
-    return '<div class="nav-backdrop'+openCls+'" data-action="close-nav"></div>'
-      + '<div class="nav-panel'+openCls+'">'
-      + '<div class="nav-panel-title">JETRO'+(state.me?'<div style="font-family:var(--font-body);font-weight:400;font-size:12px;color:var(--text-dim);letter-spacing:0;margin-top:4px;">'+esc(state.me.nome)+' (@'+esc(state.me.usuario)+')</div>':'')+'</div>'
-      + NAV_TABS.map(function(t){ return '<button type="button" class="nav-item '+(state.tab===t[0]?'active':'')+'" data-action="go-tab" data-tab="'+t[0]+'">'+t[1]+'</button>'; }).join('')
-      + '</div>';
-  }
-
   function ownerFilterHTML(){
     var opts = ['<option value="">Todos</option>'].concat(allTitulares().map(function(t){ return '<option value="'+esc(t)+'" '+(state.filterTitular===t?'selected':'')+'>'+esc(t)+'</option>'; }));
     return '<select data-action="owner-filter-change" style="width:auto;min-width:130px;">'+opts.join('')+'</select>';
-  }
-
-  function headerHTML(){
-    var tempBanner = (state.me && state.me.senhaTemporaria)
-      ? '<div class="card" style="border-color:var(--amber);background:var(--amber-dim);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;">'
-        + '<span style="font-size:13px;color:var(--amber);">Você entrou com uma <b>senha temporária</b>. Crie uma senha nova agora.</span>'
-        + (state.tab==='settings' ? '' : '<button type="button" class="btn btn-small" data-action="go-tab" data-tab="settings">Trocar senha</button>') + '</div>'
-      : '';
-    return tempBanner + '<div class="app-header">'
-      + '<div class="app-title-row"><button type="button" class="hamburger-btn" data-action="toggle-nav">&#9776;</button>'
-      + '<p class="app-title">JETRO <span class="header-actions">'+ownerFilterHTML()+'<span class="save-status" id="save-status" style="'+(/^Erro/.test(state.saveStatus)?'color:var(--red);':'')+'">'+esc(state.saveStatus)+'</span>'
-      + '<button type="button" class="icon-btn" data-action="refresh-now">Atualizar agora</button></span></p></div>'
-      + '</div>';
   }
 
   function heroSaldoHTML(){
@@ -1241,34 +1370,7 @@
       + '<div class="form-actions"><button type="button" class="btn btn-ghost" data-action="cancel-edit">Cancelar</button>'+'<button type="submit" class="btn btn-primary">'+(editingC?'Salvar alterações':'Adicionar cartão')+'</button></div></form>';
     var formHtml = html; html = '';
 
-    html += '<div class="section-title">Seus cartões'+addButtonHTML('card','Novo cartão')+'</div>';
-    var crds = state.cards.filter(function(c){ return passesOwnerFilter(c.titular); });
-    if(crds.length===0){
-      html += '<div class="empty">Nenhum cartão '+(state.filterTitular?'de '+esc(state.filterTitular)+' ':'')+'cadastrado ainda.</div>';
-    }else{
-      html += crds.map(function(c){
-        var delKey = 'card:'+c.id;
-        var confirming = state.confirmingDeleteKey === delKey;
-        var prox = proximasDatasCartao(c, 3);
-        var hojeCard = new Date(); hojeCard.setHours(0,0,0,0);
-        return '<div class="card" style="border-left:3px solid '+ownerColor(c.titular)+';">'
-          + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">'
-          + '<div><div class="li-title"><span class="owner-dot" style="background:'+ownerColor(c.titular)+'"></span> '+esc(c.name)+ownerTagHTML(c.titular)+'</div>'
-          + '<div class="li-sub">Fecha todo dia '+(c.closingDay||'-')+' - Vence todo dia '+(c.dueDay||'-')+'</div></div>'
-          + '<div class="li-actions"><button type="button" class="icon-btn" data-action="edit-card" data-id="'+c.id+'">Editar</button>'
-          + '<button type="button" class="icon-btn '+(confirming?'confirm':'danger')+'" data-action="delete-card" data-id="'+c.id+'">'+(confirming?'Confirmar':'Excluir')+'</button></div></div>'
-          + '<div class="list" style="margin-top:10px;">' + prox.map(function(p){
-              var fechou = p.fecha.getTime() <= hojeCard.getTime();
-              var val = invoiceValue(c, p.ck);
-              return '<div class="list-item" style="padding:8px 12px;"><div class="li-main"><div class="li-title" style="font-size:13px;">Fatura de '+monthLabel(p.ck)+(invoicePaid(c,p.ck)?' <span class="badge paid">Paga</span>':(fechou?' <span class="tag">fechada</span>':''))+'</div>'
-                + '<div class="li-sub">Fecha '+fmtDateObj(p.fecha)+(fechou?'':' (melhor dia de compra: '+fmtDateShort(addDays(p.fecha,1))+')')+' - Vence '+fmtDateObj(p.vence)+'</div></div>'
-                + (val !== null ? '<div class="li-value saida">'+fmtBRL(val)+'</div>' : '')
-                + (fechou ? '<button type="button" class="'+(val!==null?'icon-btn':'btn btn-primary btn-small')+'" data-action="open-invoice-value" data-id="'+c.id+'" data-cycle="'+p.ck+'">'+(val!==null?'Editar valor':'Informar valor')+'</button>' : '')
-                + '</div>';
-            }).join('') + '</div></div>';
-      }).join('');
-      html += '<div class="settings-note" style="margin-top:10px;">Na agenda aparecem o fechamento (sem lembrete) e o vencimento (com lembrete no dia anterior) de cada cartão. Depois que a fatura fecha, toque em "Informar valor" (aqui ou em Vencimentos) para o valor aparecer no evento da agenda. Para marcar a fatura como paga, use a aba Vencimentos.</div>';
-    }
+    html += renderCardsList();
     html += invoiceValueModalHTML();
     return html + modalHTML('card', formTitle, formHtml);
   }
@@ -1308,88 +1410,7 @@
       + '<div class="form-actions"><button type="button" class="btn btn-ghost" data-action="cancel-edit">Cancelar</button>'+'<button type="submit" class="btn btn-primary">'+(isEditing?'Salvar alterações':'Adicionar conta fixa')+'</button></div></form>';
     var formHtml = html; html = '';
 
-    var bm = state.billsMonth;
-    var isCurMonth = bm === currentMonthKey();
-    html += '<div class="section-title">Vencimentos'
-      + '<div class="title-actions"><div class="month-picker"><button type="button" data-action="bills-month-prev">&lt;</button><span class="label">'+monthLabel(bm)+'</span><button type="button" data-action="bills-month-next">&gt;</button>'
-      + (isCurMonth ? '' : '<button type="button" data-action="bills-month-today" style="width:auto;padding:0 10px;font-size:12px;">Mês atual</button>')
-      + '</div>'+addButtonHTML('bill','Nova conta fixa')+'</div></div>';
-
-    var hoje = new Date(); hoje.setHours(0,0,0,0);
-    var items = [];
-    billsForMonth(bm).forEach(function(b){
-      var owner = billOwner(b);
-      if(owner && !passesOwnerFilter(owner)) return;
-      var isRec = b.natureza === 'receita', paid = billIsPaidInMonth(b, bm), due = fixedBillDueDate(b, bm);
-      items.push({ kind:'bill', b:b, due:due, paid:paid, isRec:isRec, value:billValueInMonth(b, bm), owner:owner, st:computeStatus(due, paid?1:0, isRec) });
-    });
-    state.cards.forEach(function(c){
-      if(!passesOwnerFilter(c.titular)) return;
-      [shiftMonth(bm,-1), bm, shiftMonth(bm,1)].forEach(function(ck){
-        var cyc = parseCycleKey(ck), due = invoiceDueDate(c, cyc);
-        if(due.getFullYear()+'-'+pad2(due.getMonth()+1) !== bm) return;
-        var fecha = cardClosingDate(c, cyc.year, cyc.month), paid = invoicePaid(c, ck);
-        items.push({ kind:'invoice', c:c, ck:ck, due:due, fecha:fecha, closed:fecha.getTime() <= hoje.getTime(), paid:paid, isRec:false, value:invoiceValue(c, ck), owner:c.titular||'', st:computeStatus(due, paid?1:0, false) });
-      });
-    });
-
-    if(!items.length){
-      html += '<div class="empty">Nada vence em '+monthLabel(bm)+'.</div>';
-    }else{
-      var totDesp=0, pagoDesp=0, totRec=0, recebido=0, semValor=0;
-      items.forEach(function(it){
-        if(it.value === null){ if(!it.paid) semValor++; return; }
-        if(it.isRec){ totRec += it.value; if(it.paid) recebido += it.value; } else { totDesp += it.value; if(it.paid) pagoDesp += it.value; }
-      });
-      html += '<div class="summary-grid">'
-        + '<div class="mini-card"><div class="name">A pagar no mês</div><div class="val" style="color:var(--red)">'+fmtBRL(totDesp)+'</div></div>'
-        + '<div class="mini-card"><div class="name">Já pago</div><div class="val">'+fmtBRL(pagoDesp)+'</div></div>'
-        + '<div class="mini-card"><div class="name">Falta pagar</div><div class="val '+(totDesp-pagoDesp>0?'neg':'')+'">'+fmtBRL(totDesp-pagoDesp)+'</div>'+(semValor?'<div style="font-size:11px;color:var(--text-dim);margin-top:4px;">+ '+semValor+' fatura'+(semValor>1?'s':'')+' sem valor informado</div>':'')+'</div>'
-        + (totRec>0 ? '<div class="mini-card"><div class="name">A receber (recebido)</div><div class="val" style="color:var(--green)">'+fmtBRL(totRec)+' <span style="font-size:11px;color:var(--text-dim)">('+fmtBRL(recebido)+')</span></div></div>' : '')
-        + '</div>';
-      items.sort(function(a,b){ if(a.st.order!==b.st.order) return a.st.order-b.st.order; return a.due-b.due; });
-      html += '<div class="list">' + items.map(function(it){
-        var col = it.owner ? ownerColor(it.owner) : 'var(--border)';
-        var badge = '<span class="badge '+it.st.cls+'">'+it.st.label+'</span>';
-        if(it.kind === 'invoice'){
-          var c = it.c;
-          return '<div class="list-item" style="border-left-color:'+col+'"><div class="li-main"><div class="li-title">Fatura '+esc(c.name)+' <span class="tag">cartão</span>'+ownerTagHTML(it.owner)+'</div>'
-            + '<div class="li-sub">Vence em '+fmtDateObj(it.due)+' - '+(it.closed?'fechou em ':'fecha em ')+fmtDateObj(it.fecha)+'</div></div>'
-            + badge
-            + (it.value !== null ? '<div class="li-value saida">'+fmtBRL(it.value)+'</div>' : (it.closed ? '<div class="li-sub" style="margin:0;">valor não informado</div>' : ''))
-            + '<div class="li-actions">'
-            + (it.paid ? '<button type="button" class="btn btn-ghost btn-small" data-action="toggle-invoice-paid" data-id="'+c.id+'" data-cycle="'+it.ck+'">Desfazer</button>'
-                       : '<button type="button" class="btn btn-primary btn-small" data-action="toggle-invoice-paid" data-id="'+c.id+'" data-cycle="'+it.ck+'">Pago</button>')
-            + (it.closed && !it.paid ? '<button type="button" class="icon-btn" data-action="open-invoice-value" data-id="'+c.id+'" data-cycle="'+it.ck+'">'+(it.value!==null?'Editar valor':'Informar valor')+'</button>' : '')
-            + '</div></div>';
-        }
-        var b = it.b, isRecB = it.isRec;
-        var viaTransaction = billTransactionMonths(b).indexOf(bm) !== -1;
-        var delKey = 'bill:'+b.id, confirming = state.confirmingDeleteKey === delKey;
-        var parc = billParcelaLabel(b, bm);
-        var formaLabel = FORMA_FIXA.filter(function(f){return f.v===b.forma;})[0];
-        var row = '<div class="list-item" style="border-left-color:'+col+'"><div class="li-main"><div class="li-title">'+esc(b.name)+(parc?' <span class="tag">'+parc+'</span>':'')+(isRecB?' <span class="tag">receita</span>':'')+ownerTagHTML(it.owner)+'</div>'
-          + '<div class="li-sub">'+(isRecB?'Recebe em ':'Vence em ')+fmtDateObj(it.due)+(isRecB?'':' - '+(formaLabel?formaLabel.l:''))+'</div></div>'
-          + badge + '<div class="li-value '+(isRecB?'entrada':'saida')+'">'+fmtBRL(it.value)+'</div>'
-          + '<div class="li-actions">'
-          + (it.paid
-              ? (viaTransaction ? '' : '<button type="button" class="btn btn-ghost btn-small" data-action="toggle-manual-paid" data-id="'+b.id+'">Desfazer</button>')
-              : '<button type="button" class="btn btn-primary btn-small" data-action="toggle-manual-paid" data-id="'+b.id+'">'+(isRecB?'Recebido':'Pago')+'</button>')
-          + '<button type="button" class="icon-btn" data-action="toggle-bill-menu" data-id="'+b.id+'">&#8942;</button>'
-          + '</div></div>';
-        if(state.openBillMenu === b.id){
-          row += '<div class="li-actions" style="justify-content:flex-end;margin-top:-4px;">'
-            + '<button type="button" class="icon-btn" data-action="edit-bill" data-id="'+b.id+'">Editar</button>'
-            + (b.endMonth
-                ? '<button type="button" class="icon-btn" data-action="bill-end" data-id="'+b.id+'" data-mode="clear">Remover encerramento</button>'
-                : '<button type="button" class="icon-btn" data-action="bill-end" data-id="'+b.id+'" data-mode="set">Encerrar a partir deste mês</button>')
-            + '<button type="button" class="icon-btn '+(confirming?'confirm':'danger')+'" data-action="delete-bill" data-id="'+b.id+'">'+(confirming?'Confirmar':'Excluir de todos os meses')+'</button>'
-            + '</div>';
-        }
-        return row;
-      }).join('') + '</div>';
-    }
-    html += '<div class="settings-note" style="margin-top:12px;">Aqui ficam as contas fixas do mês e as faturas dos cartões que vencem nele. O que for marcado como pago sai do Google Agenda na próxima atualização. Para cadastrar ou mudar cartões, use a aba Cartões.</div>';
+    html += renderVencimentosList();
     html += invoiceValueModalHTML();
     return html + modalHTML('bill', formTitle, formHtml);
   }
@@ -1519,138 +1540,517 @@
   }
 
   // ---------- settings ----------
-  function accountSettingsHTML(){
-    if(!state.me) return '';
+  // ======================================================================
+  // UI (visual estilo iOS)
+  // ======================================================================
+  var ICONS = {
+    cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.4" fill="currentColor" stroke="none"/></svg>',
+    card:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19M6.5 15h4"/></svg>',
+    gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"/></svg>',
+    left:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+    right:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
+    refresh:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>',
+    user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+    lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+    people:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5 6.5-5s5.5 1.5 6.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M17 14.5c2.2 0 3.8 1.2 4.5 3.5"/></svg>',
+    key:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg>',
+    palette:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.8 0-1.2-1-1.5-1-2.6 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10" cy="7" r="1" fill="currentColor"/><circle cx="15" cy="7" r="1" fill="currentColor"/></svg>',
+    sync:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4M9.5 15l2 2 3.5-3.5"/></svg>',
+    archive:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg>',
+    out:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/></svg>',
+    trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
+    sparkle:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v4M10 15h4"/></svg>'
+  };
+  var MONTHS_ABBR = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  var WEEK_ABBR = ['dom','seg','ter','qua','qui','sex','sáb'];
+  var TAB_TITLES = { bills:'Vencimentos', cards:'Cartões', settings:'Ajustes' };
+  var TAB_ICONS = { bills:'cal', cards:'card', settings:'gear' };
+  var modalEntering = false, lastModalRendered = null, lastRingOff = null, lastHero = null;
+
+  function reducedMotion(){ try{ return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } }
+  function initial(nome){ return (String(nome||'?').trim().charAt(0) || '?').toUpperCase(); }
+  function avatarHTML(nome, cls){ return '<span class="avatar '+(cls||'')+'" style="--c:'+(nome?ownerColor(nome):'var(--text-faint)')+'" aria-hidden="true">'+(nome?esc(initial(nome)):'⌂')+'</span>'; }
+  function startOfToday(){ var d = new Date(); d.setHours(0,0,0,0); return d; }
+  function dayDiff(d){ return Math.round((d.getTime() - startOfToday().getTime())/86400000); }
+  function longDate(d){ return WEEK_ABBR[d.getDay()]+', '+d.getDate()+' de '+MONTHS_ABBR[d.getMonth()]; }
+  // "hoje", "amanhã", "em 5 dias", "há 2 dias"
+  function relDay(d){
+    var n = dayDiff(d);
+    if(n === 0) return 'hoje'; if(n === 1) return 'amanhã'; if(n === -1) return 'ontem';
+    if(n > 1 && n <= 6) return 'em '+n+' dias';
+    if(n < -1 && n >= -30) return 'há '+(-n)+' dias';
+    return d.getDate()+' de '+MONTHS_ABBR[d.getMonth()];
+  }
+  function cap(s){ return s ? s.charAt(0).toUpperCase()+s.slice(1) : s; }
+  function fmtShort(n){ return fmtBRL(n).replace(/,00$/, ''); }
+
+  // ---------- topo, abas e botão + ----------
+  function headerHTML(){
     var me = state.me;
-    var html = '<div class="section-title">Minha conta</div>';
-    html += '<form class="inline-form" data-form="profile">'
-      + '<div class="form-row">'
-      + '<div><label>Nome</label><input type="text" name="nome" required maxlength="40" value="'+esc(me.nome)+'"></div>'
-      + '<div><label>Usuário</label><input type="text" name="usuario" required autocapitalize="none" spellcheck="false" value="'+esc(me.usuario)+'"></div>'
-      + '<div><label>Minha cor</label><input type="color" name="cor" value="'+esc(state.titularColors[me.nome]||'#60A5FA')+'"></div>'
-      + '</div>'
-      + '<div class="settings-note" style="margin:0;">Mudar o nome também troca o titular das suas contas e cartões.</div>'
-      + (state.profileMsg ? '<div style="font-size:12px;color:'+(/^Erro|incorret|já existe|precisa|Preencha|Usuário:/.test(state.profileMsg)?'var(--red)':'var(--green)')+';">'+esc(state.profileMsg)+'</div>' : '')
-      + '<div class="form-actions"><button type="submit" class="btn btn-primary btn-small">Salvar</button></div></form>';
-    html += '<form class="inline-form" data-form="password">'
-      + '<div class="form-row">'
-      + '<div><label>Senha atual</label><input type="password" name="senhaAtual" required autocomplete="current-password"></div>'
-      + '<div><label>Nova senha</label><input type="password" name="novaSenha" required minlength="6" autocomplete="new-password"></div>'
-      + '<div><label>Repita a nova senha</label><input type="password" name="novaSenha2" required minlength="6" autocomplete="new-password"></div>'
-      + '</div>'
-      + (state.passwordMsg ? '<div style="font-size:12px;color:'+(/^Senha alterada/.test(state.passwordMsg)?'var(--green)':'var(--red)')+';">'+esc(state.passwordMsg)+'</div>' : '')
-      + '<div class="form-actions"><button type="submit" class="btn btn-primary btn-small">Trocar senha</button></div></form>';
-    html += '<div class="section-title">Pessoas com acesso</div><div class="list">' + (state.users||[]).map(function(u){
-      var isMe = u.usuario === me.usuario;
-      return '<div class="list-item" style="border-left-color:'+ownerColor(u.nome)+'"><div class="li-main"><div class="li-title"><span class="owner-dot" style="background:'+ownerColor(u.nome)+'"></span> '+esc(u.nome)+(isMe?' <span class="tag">você</span>':'')+'</div><div class="li-sub">@'+esc(u.usuario)+'</div></div>'
-        + (isMe ? '' : '<div class="li-actions"><button type="button" class="icon-btn" data-action="open-reset-user" data-id="'+esc(u.usuario)+'">Redefinir senha</button><button type="button" class="icon-btn danger" data-action="open-remove-user" data-id="'+esc(u.usuario)+'">Remover acesso</button></div>') + '</div>';
-    }).join('') + '</div>';
-    html += '<div class="settings-note" style="margin-top:8px;">Para dar acesso a outra pessoa: ela abre o app, toca em <b>Criar conta</b> e usa o código da família.</div>';
-    html += '<div class="section-title" style="font-size:14px;">Código da família</div>'
-      + '<form class="inline-form" data-form="family-code">'
-      + '<div class="settings-note" style="margin:0;">É o código pedido para criar uma conta nova. Trocar o código não afeta quem já tem conta.</div>'
-      + '<div class="form-row">'
-      + '<div><label>Novo código</label><input type="password" name="novoCodigo" required minlength="6" autocomplete="new-password"></div>'
-      + '<div><label>Repita o novo código</label><input type="password" name="novoCodigo2" required minlength="6" autocomplete="new-password"></div>'
-      + '<div><label>Sua senha (para confirmar)</label><input type="password" name="senha" required autocomplete="current-password"></div>'
-      + '</div>'
-      + (state.codeMsg ? '<div style="font-size:12px;color:'+(/^Código alterado/.test(state.codeMsg)?'var(--green)':'var(--red)')+';">'+esc(state.codeMsg)+'</div>' : '')
-      + '<div class="form-actions"><button type="submit" class="btn btn-primary btn-small">Trocar código</button></div></form>';
-    html += modalHTML('reset-user', 'Redefinir senha de '+(state.removeUser?nomeDe(state.removeUser):''),
-      state.tempPass
-        ? '<div style="font-size:14px;line-height:1.5;">Senha temporária de <b>'+esc(nomeDe(state.removeUser))+'</b> (@'+esc(state.removeUser)+'):</div>'
-          + '<div style="font-family:var(--font-mono);font-size:26px;font-weight:600;text-align:center;padding:16px;margin:12px 0;background:var(--panel);border:1px solid var(--border);border-radius:10px;user-select:all;">'+esc(state.tempPass)+'</div>'
-          + '<div class="settings-note" style="margin:0 0 8px;">Passe essa senha para a pessoa. Ao entrar, o app vai pedir para ela trocar por uma nova. Os aparelhos dela foram desconectados. Esta senha não aparece de novo depois que você fechar.</div>'
-          + '<div class="form-actions"><button type="button" class="btn btn-ghost" data-action="copy-temp-pass">Copiar</button><button type="button" class="btn btn-primary" data-action="close-modal">Fechar</button></div>'
-        : '<div style="font-size:14px;line-height:1.5;margin-bottom:12px;">O app vai criar uma <b>senha temporária</b> para <b>'+esc(state.removeUser?nomeDe(state.removeUser):'')+'</b>. A senha antiga deixa de funcionar e os aparelhos dessa pessoa são desconectados.</div>'
-          + '<label for="reset-user-pass">Confirme com a SUA senha</label><input type="password" id="reset-user-pass" autocomplete="current-password">'
-          + '<div id="modal-msg" style="font-size:12px;color:var(--red);margin-top:8px;min-height:16px;"></div>'
-          + '<div class="form-actions" style="margin-top:8px;"><button type="button" class="btn btn-ghost" data-action="close-modal">Cancelar</button><button type="button" class="btn btn-primary" data-action="reset-user-confirm">Gerar senha temporária</button></div>');
-    html += modalHTML('remove-user', 'Remover acesso?',
-      '<div style="font-size:14px;line-height:1.5;margin-bottom:12px;"><b>'+esc(state.removeUser?nomeDe(state.removeUser):'')+'</b> não vai mais conseguir entrar, e os aparelhos dessa pessoa são desconectados na hora. Os dados financeiros não são apagados.</div>'
-      + '<label for="remove-user-pass">Confirme com a SUA senha</label><input type="password" id="remove-user-pass" autocomplete="current-password">'
-      + '<div id="modal-msg" style="font-size:12px;color:var(--red);margin-top:8px;min-height:16px;"></div>'
-      + '<div class="form-actions" style="margin-top:8px;"><button type="button" class="btn btn-ghost" data-action="close-modal">Cancelar</button><button type="button" class="btn btn-danger" data-action="remove-user-confirm">Remover</button></div>');
-    return html;
+    var tempBanner = (me && me.senhaTemporaria)
+      ? '<div class="temp-banner"><span>Você entrou com uma <b>senha temporária</b>. Crie uma senha nova.</span>'
+        + '<button type="button" class="btn btn-small" data-action="open-password">Trocar senha</button></div>'
+      : '';
+    return '<header class="top" id="top"><div class="top-bar">'
+      + '<div class="top-hello">'+(me ? 'Olá, '+esc(me.nome.split(' ')[0]) : '')+'</div>'
+      + '<div class="top-actions"><span class="save-pill" id="save-status" style="'+(/^Erro/.test(state.saveStatus)?'color:var(--red);':'')+'">'+esc(state.saveStatus)+'</span>'
+      + '<button type="button" class="round-btn" data-action="refresh-now" aria-label="Atualizar">'+ICONS.refresh+'</button>'
+      + (state.tab==='bills' ? '<button type="button" class="round-btn add" data-action="open-modal" data-modal="bill" aria-label="Nova conta fixa">'+ICONS.plus+'</button>'
+        : (state.tab==='cards' ? '<button type="button" class="round-btn add" data-action="open-modal" data-modal="card" aria-label="Novo cartão">'+ICONS.plus+'</button>' : ''))
+      + (me ? '<button type="button" class="avatar" style="--c:'+ownerColor(me.nome)+'" data-action="go-tab" data-tab="settings" aria-label="Ajustes">'+esc(initial(me.nome))+'</button>' : '')
+      + '</div></div><h1 class="large-title">'+TAB_TITLES[state.tab]+'</h1></header>' + tempBanner;
   }
-
-  function renderSettings(){
-    var html = accountSettingsHTML();
-
-    html += '<div class="section-title">Cor de cada titular</div>';
-    html += '<div class="list">' + allTitulares().map(function(t){
-      return '<div class="list-item"><div class="li-main"><div class="li-title">'+esc(t)+'</div></div>'
-        + '<input type="color" data-action="titular-color-change" data-titular="'+esc(t)+'" value="'+(state.titularColors[t]||'#60A5FA')+'" style="width:50px;"></div>';
-    }).join('') + '</div>';
-
-    html += settingsHTML();
-    return html;
+  function tabbarHTML(){
+    return '<nav class="tabbar glass" aria-label="Seções">' + NAV_TABS.map(function(t){
+      var on = state.tab === t[0];
+      return '<button type="button" class="tab'+(on?' active':'')+'" data-action="go-tab" data-tab="'+t[0]+'" aria-current="'+(on?'page':'false')+'">'+ICONS[TAB_ICONS[t[0]]]+'<span>'+t[1]+'</span></button>';
+    }).join('') + '</nav>';
   }
-
-  function fmtBackupId(id){ var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(id||''); return m ? m[3]+'/'+m[2]+'/'+m[1]+' às '+m[4]+':'+m[5] : id; }
-
-  function agendaHTML(){
-    return '<div class="section-title">Google Agenda<button type="button" class="icon-btn" data-action="sync-calendar">Atualizar agenda agora</button></div>'
-      + '<div class="settings-note">A agenda é atualizada sozinha uma vez por dia. Se acabou de cadastrar ou marcar algo como pago e quer ver na agenda já, toque em "Atualizar agenda agora".'
-      + (state.syncMsg ? '<br><span style="color:'+(/^Erro/.test(state.syncMsg)?'var(--red)':'var(--green)')+';">'+esc(state.syncMsg)+'</span>' : '') + '</div>';
+  function fabHTML(){
+    return ''; // o "+" fica no topo para nao cobrir o circulo de pago
+    if(state.tab === 'bills') return '<button type="button" class="fab" data-action="open-modal" data-modal="bill" aria-label="Nova conta fixa">'+ICONS.plus+'</button>';
+    if(state.tab === 'cards') return '<button type="button" class="fab" data-action="open-modal" data-modal="card" aria-label="Novo cartão">'+ICONS.plus+'</button>';
+    return '';
   }
-
-  function backupsHTML(){
-    var html = '<div class="section-title">Backups<button type="button" class="icon-btn" data-action="load-backups">'+(Array.isArray(state.backups)?'Atualizar lista':'Ver backups')+'</button></div>'
-      + '<div class="settings-note">Todo dia, no primeiro salvamento, o app guarda uma cópia de como os dados estavam. Também guarda uma cópia antes de "Apagar todos os dados" e antes de restaurar. Ficam os últimos 40 (aba "Backup" da planilha).</div>';
-    if(state.backups === 'loading') html += '<div class="empty">Carregando...</div>';
-    else if(state.backups && state.backups.erro) html += '<div class="empty">'+esc(state.backups.erro)+'</div>';
-    else if(Array.isArray(state.backups)){
-      if(!state.backups.length) html += '<div class="empty">Nenhum backup ainda. O primeiro é feito no próximo salvamento.</div>';
-      else html += '<div class="list">' + state.backups.map(function(bk){
-        return '<div class="list-item"><div class="li-main"><div class="li-title">'+esc(fmtBackupId(bk.id))+' <span class="tag">'+esc(bk.motivo)+'</span></div><div class="li-sub">'+(bk.quem?'por '+esc(bk.quem)+' - ':'')+esc(bk.resumo)+'</div></div>'
-          + '<div class="li-actions"><button type="button" class="icon-btn" data-action="open-restore" data-id="'+esc(bk.id)+'">Restaurar</button></div></div>';
-      }).join('') + '</div>';
-    }
-    return html;
-  }
-
-  function settingsHTML(){
-    var html = agendaHTML() + backupsHTML();
-    html += '<div class="settings-block">'
-      + '<div class="settings-note">Os dados ficam salvos na sua planilha do Google Sheets e só são lidos/gravados por quem tem conta. Cada aparelho fica conectado por até 180 dias.</div>'
-      + '<button type="button" class="btn btn-ghost" data-action="logout" style="margin-right:8px;">Sair deste aparelho</button>'
-      + '<button type="button" class="btn btn-ghost" data-action="open-modal" data-modal="reset" style="color:var(--red);border-color:var(--red-dim);">Apagar todos os dados</button>'
-      + '</div>';
-    html += modalHTML('reset', 'Apagar todos os dados?',
-      '<div style="font-size:14px;line-height:1.5;margin-bottom:12px;">Isso apaga <b>todas as contas fixas e cartões</b> (e os dados antigos de lançamentos) dos dois aparelhos. Antes de apagar, o app guarda um backup (dá para voltar em Ajustes &gt; Backups).</div>'
-      + '<label for="reset-confirm-input">Para confirmar, digite APAGAR</label>'
-      + '<input type="text" id="reset-confirm-input" autocomplete="off" placeholder="APAGAR">'
-      + '<div id="modal-msg" style="font-size:12px;color:var(--amber);margin-top:8px;min-height:16px;"></div>'
-      + '<div class="form-actions" style="margin-top:8px;"><button type="button" class="btn btn-ghost" data-action="close-modal">Cancelar</button><button type="button" class="btn btn-danger" data-action="reset-confirm" disabled>Apagar tudo</button></div>');
-    var rb = Array.isArray(state.backups) ? state.backups.filter(function(x){ return x.id===state.restoreId; })[0] : null;
-    html += modalHTML('restore', 'Restaurar backup?',
-      '<div style="font-size:14px;line-height:1.5;margin-bottom:12px;">Os dados vão voltar a ficar como estavam em <b>'+esc(fmtBackupId(state.restoreId))+'</b>'+(rb?' ('+esc(rb.resumo)+')':'')+'. Tudo o que foi feito depois disso some dos dois aparelhos.<br><br>Antes de restaurar, o app guarda uma cópia dos dados de agora, então dá para desfazer.</div>'
-      + '<div id="modal-msg" style="font-size:12px;color:var(--amber);min-height:16px;"></div>'
-      + '<div class="form-actions" style="margin-top:8px;"><button type="button" class="btn btn-ghost" data-action="close-modal">Cancelar</button><button type="button" class="btn btn-primary" data-action="restore-confirm">Restaurar</button></div>');
-    return html;
-  }
+  function sidebarHTML(){ return ''; }
 
   function modalHTML(type, title, body){
     if(state.modal !== type) return '';
-    return '<div class="modal-backdrop" data-action="close-modal"><div class="modal-box" data-action="modal-noop" role="dialog" aria-modal="true">'
-      + '<div class="modal-head"><span>'+esc(title)+'</span><button type="button" class="modal-close" data-action="close-modal" aria-label="Fechar">&times;</button></div>'
+    return '<div class="modal-backdrop'+(modalEntering?' enter':'')+'" data-action="close-modal"><div class="modal-box" data-action="modal-noop" role="dialog" aria-modal="true" aria-label="'+esc(title)+'">'
+      + '<div class="grabber"></div><div class="modal-head"><span>'+esc(title)+'</span><button type="button" class="modal-close" data-action="close-modal" aria-label="Fechar">&times;</button></div>'
       + body + '</div></div>';
   }
-  function addButtonHTML(type, label){ return '<button type="button" class="btn btn-primary btn-small" data-action="open-modal" data-modal="'+type+'">+ '+label+'</button>'; }
+  function addButtonHTML(){ return ''; }
 
-  var sectionRenderers = { overview:renderOverview, vencimentos:renderVencimentos, transactions:renderTransactions, accounts:renderAccounts, cards:renderCards, bills:renderBills, report:renderReport, settings:renderSettings };
+  // ---------- toast com "Desfazer" ----------
+  var toastTimer = null, toastUndo = null;
+  function showToast(msg, undo){
+    var el = document.getElementById('toast');
+    if(!el){ el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role','status'); document.body.appendChild(el); }
+    toastUndo = undo || null;
+    el.innerHTML = '<span>'+esc(msg)+'</span>' + (undo ? '<button type="button" data-action="toast-undo">Desfazer</button>' : '');
+    requestAnimationFrame(function(){ el.classList.add('show'); });
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove('show'); toastUndo = null; }, 4500);
+  }
+  function hideToast(){ var el = document.getElementById('toast'); if(el) el.classList.remove('show'); clearTimeout(toastTimer); }
 
+  // ---------- pago / não pago ----------
+  function toggleBillPaidMonth(billId, mk){
+    var bill = state.fixedBills.filter(function(x){ return x.id===billId; })[0]; if(!bill) return;
+    update(function(){
+      bill.manuallyPaidMonths = bill.manuallyPaidMonths || [];
+      var idx = bill.manuallyPaidMonths.indexOf(mk);
+      if(idx >= 0) bill.manuallyPaidMonths.splice(idx,1); else bill.manuallyPaidMonths.push(mk);
+    });
+  }
+  function toggleInvoicePaidCycle(cardId, ck){
+    var cc = state.cards.filter(function(x){ return x.id===cardId; })[0]; if(!cc) return;
+    update(function(){ cc.invoicePaid = cc.invoicePaid || {}; if(cc.invoicePaid[ck]) delete cc.invoicePaid[ck]; else cc.invoicePaid[ck] = true; });
+  }
+  function togglePaidKey(key){
+    var p = key.split(':');
+    if(p[0] === 'bill') toggleBillPaidMonth(p[1], p[2]);
+    else if(p[0] === 'inv') toggleInvoicePaidCycle(p[1], p[2]);
+  }
+
+  // ---------- VENCIMENTOS ----------
+  function vencimentosItems(bm){
+    var hoje = startOfToday(), all = [];
+    billsForMonth(bm).forEach(function(b){
+      var owner = billOwner(b);
+      if(owner && !passesOwnerFilter(owner)) return;
+      var isRec = b.natureza === 'receita', paid = billIsPaidInMonth(b, bm), due = fixedBillDueDate(b, bm);
+      all.push({ key:'bill:'+b.id+':'+bm, kind:'bill', b:b, name:b.name, due:due, paid:paid, isRec:isRec, value:billValueInMonth(b, bm), owner:owner,
+        locked: paid && billTransactionMonths(b).indexOf(bm) !== -1 });
+    });
+    state.cards.forEach(function(c){
+      if(!passesOwnerFilter(c.titular)) return;
+      [shiftMonth(bm,-1), bm, shiftMonth(bm,1)].forEach(function(ck){
+        var cyc = parseCycleKey(ck), due = invoiceDueDate(c, cyc);
+        if(due.getFullYear()+'-'+pad2(due.getMonth()+1) !== bm) return;
+        var fecha = cardClosingDate(c, cyc.year, cyc.month);
+        all.push({ key:'inv:'+c.id+':'+ck, kind:'invoice', c:c, ck:ck, name:'Fatura '+c.name, due:due, fecha:fecha, closed:fecha.getTime() <= hoje.getTime(),
+          paid:invoicePaid(c, ck), isRec:false, value:invoiceValue(c, ck), owner:c.titular||'' });
+      });
+    });
+    return all;
+  }
+
+  function rowHTML(it, i){
+    var n = dayDiff(it.due);
+    var chipCls = it.paid ? 'paid' : (n < 0 ? 'late' : (n === 0 ? 'today' : (n <= 3 ? 'soon' : '')));
+    var open = !!state.expandedRows[it.key];
+    var verb = it.isRec ? 'Recebe' : 'Vence';
+    var when;
+    if(it.paid) when = it.isRec ? 'Recebido' : 'Pago';
+    else if(n < 0) when = '<span class="late">'+(it.isRec ? 'Era para receber ' : 'Venceu ')+relDay(it.due)+'</span>';
+    else if(n <= 3) when = '<span class="soon">'+verb+' '+relDay(it.due)+'</span>';
+    else when = verb+' '+relDay(it.due);
+    var ownerTxt = it.owner ? esc(it.owner.split(' ')[0]) : 'Casa';
+    var amount;
+    if(it.value !== null) amount = '<div class="row-amount tnum'+(it.isRec?' in':'')+'">'+(it.isRec?'+':'')+fmtBRL(it.value)+'</div>';
+    else if(it.closed && !it.paid) amount = '<button type="button" class="mini-btn" data-action="open-invoice-value" data-id="'+it.c.id+'" data-cycle="'+it.ck+'" aria-label="Informar valor da fatura">+ Valor</button>';
+    else amount = '<div class="row-amount"><span class="muted">'+(it.closed ? '—' : 'aberta')+'</span></div>';
+
+    var details;
+    if(it.kind === 'invoice'){
+      details = '<dl class="kv"><dt>Fechamento</dt><dd>'+longDate(it.fecha)+(it.closed?' (fechou)':'')+'</dd>'
+        + '<dt>Vencimento</dt><dd>'+longDate(it.due)+'</dd>'
+        + (it.closed ? '' : '<dt>Melhor dia</dt><dd>'+longDate(addDays(it.fecha,1))+'</dd>')
+        + '<dt>Cartão de</dt><dd>'+esc(it.owner||'—')+'</dd></dl>'
+        + '<div class="actions">'
+        + (it.closed ? '<button type="button" class="btn btn-small" data-action="open-invoice-value" data-id="'+it.c.id+'" data-cycle="'+it.ck+'">'+(it.value!==null?'Editar valor':'Informar valor')+'</button>' : '')
+        + '<button type="button" class="btn btn-small" data-action="go-tab" data-tab="cards">Ver cartão</button></div>';
+    }else{
+      var b = it.b, parc = billParcelaLabel(b, state.billsMonth);
+      var formaLabel = FORMA_FIXA.filter(function(f){ return f.v===b.forma; })[0];
+      var cardB = b.forma==='cartao' ? state.cards.filter(function(c){ return c.id===b.cardId; })[0] : null;
+      var delKey = 'bill:'+b.id, confirming = state.confirmingDeleteKey === delKey;
+      details = '<dl class="kv"><dt>'+verb+'</dt><dd>'+longDate(it.due)+'</dd>'
+        + (it.isRec ? '' : '<dt>Forma</dt><dd>'+(formaLabel?formaLabel.l:'—')+(cardB?' · '+esc(cardB.name):'')+'</dd>')
+        + '<dt>Responsável</dt><dd>'+esc(it.owner||'Casa (os dois)')+'</dd>'
+        + (parc ? '<dt>Parcela</dt><dd>'+parc.replace('/',' de ')+'</dd>' : '<dt>Repete</dt><dd>Todo mês'+(b.endMonth?' até '+monthLabel(b.endMonth):'')+'</dd>')
+        + '</dl><div class="actions">'
+        + '<button type="button" class="btn btn-small" data-action="edit-bill" data-id="'+b.id+'">Editar</button>'
+        + (b.endMonth
+            ? '<button type="button" class="btn btn-small" data-action="bill-end" data-id="'+b.id+'" data-mode="clear">Voltar a repetir</button>'
+            : '<button type="button" class="btn btn-small" data-action="bill-end" data-id="'+b.id+'" data-mode="set">Encerrar a partir deste mês</button>')
+        + '<button type="button" class="btn btn-small '+(confirming?'btn-danger':'')+'" style="'+(confirming?'':'color:var(--red)')+'" data-action="delete-bill" data-id="'+b.id+'">'+(confirming?'Toque de novo para excluir':'Excluir')+'</button>'
+        + '</div>';
+    }
+    var checkLabel = it.paid ? 'Desmarcar' : (it.isRec ? 'Marcar como recebido' : 'Marcar como pago');
+    return '<div class="row glass stagger'+(it.paid?' paid':'')+(open?' open':'')+'" style="--owner:'+(it.owner?ownerColor(it.owner):'transparent')+';--i:'+i+'" data-key="'+it.key+'">'
+      + '<div class="row-main" data-action="toggle-row" data-key="'+it.key+'" role="button" aria-expanded="'+open+'">'
+      +   '<div class="date-chip '+chipCls+'"><span>'+MONTHS_ABBR[it.due.getMonth()]+'</span><b class="tnum">'+it.due.getDate()+'</b></div>'
+      +   '<div class="row-info"><div class="row-title">'+esc(it.name)+'</div><div class="row-sub" title="'+esc(it.owner||'Casa')+'">'+avatarHTML(it.owner,'xs')+' '+when+'</div></div>'
+      +   amount
+      + '</div>'
+      + '<button type="button" class="check'+(it.paid?' on':'')+'" data-action="check-row" data-key="'+it.key+'" data-name="'+esc(it.name)+'" data-rec="'+(it.isRec?1:0)+'" aria-label="'+checkLabel+'" '+(it.locked?'disabled title="Pago por um lançamento antigo"':'')+'><i>'+ICONS.check+'</i></button>'
+      + '<div class="row-more"><div class="row-more-inner"><div class="details">'+details+'</div></div></div>'
+      + '</div>';
+  }
+
+  function renderVencimentosList(){
+    var bm = state.billsMonth;
+    var isCur = bm === currentMonthKey();
+    var p = bm.split('-');
+    var html = '<div class="month-bar stagger" style="--i:0">'
+      + '<button type="button" class="round-btn" data-action="bills-month-prev" aria-label="Mês anterior">'+ICONS.left+'</button>'
+      + '<button type="button" class="month-title" '+(isCur?'':'data-action="bills-month-today"')+'><div class="mt-month">'+MONTHS_PT[parseInt(p[1],10)-1]+'</div><div class="mt-year">'+p[0]+'</div>'
+      + (isCur ? '' : '<span class="today-pill">Voltar para hoje</span>') + '</button>'
+      + '<button type="button" class="round-btn" data-action="bills-month-next" aria-label="Próximo mês">'+ICONS.right+'</button></div>';
+
+    var all = vencimentosItems(bm);
+    // ---- resumo do mes ----
+    var desp = all.filter(function(it){ return !it.isRec; }), rec = all.filter(function(it){ return it.isRec; });
+    var total = 0, pago = 0, semValor = 0, totRec = 0, recebido = 0;
+    desp.forEach(function(it){ if(it.value === null){ if(!it.paid) semValor++; return; } total += it.value; if(it.paid) pago += it.value; });
+    rec.forEach(function(it){ totRec += it.value || 0; if(it.paid) recebido += it.value || 0; });
+    var falta = total - pago;
+    var pct = total > 0 ? pago/total : (desp.length ? desp.filter(function(it){ return it.paid; }).length/desp.length : 0);
+    var done = desp.length > 0 && desp.every(function(it){ return it.paid; });
+    var pendentes = desp.filter(function(it){ return !it.paid; }).sort(function(a,b){ return a.due-b.due; });
+    var atrasados = pendentes.filter(function(it){ return dayDiff(it.due) < 0; });
+    var proximo = pendentes.filter(function(it){ return dayDiff(it.due) >= 0; })[0];
+    var C = 2*Math.PI*36, off = C*(1-pct);
+    if(all.length){
+      html += '<div class="hero glass stagger" style="--i:1">'
+        + '<div class="ring'+(done?' done':'')+'"><svg viewBox="0 0 84 84"><circle class="bg" cx="42" cy="42" r="36" fill="none" stroke-width="8"/>'
+        + '<circle class="fg" id="ring-fg" cx="42" cy="42" r="36" fill="none" stroke-width="8" stroke-dasharray="'+C.toFixed(1)+'" style="stroke-dashoffset:'+((lastRingOff!==null?lastRingOff:C)).toFixed(1)+'" data-off="'+off.toFixed(1)+'"/></svg>'
+        + '<div class="ring-label tnum">'+Math.round(pct*100)+'%<small>pago</small></div></div>'
+        + '<div class="hero-info"><div class="hero-label">'+(done?'Tudo pago neste mês':'Falta pagar')+'</div>'
+        + '<div class="hero-amount tnum'+(done?' done':'')+'" id="hero-amount" data-value="'+(done?total:falta)+'">'+fmtBRL(done?total:falta)+'</div>'
+        + '<div class="hero-sub tnum">'+fmtShort(pago)+' pagos de '+fmtShort(total)+'</div></div></div>';
+      var pills = [];
+      if(atrasados.length) pills.push('<span class="pill red">'+atrasados.length+' atrasado'+(atrasados.length>1?'s':'')+'</span>');
+      if(proximo) pills.push('<span class="pill'+(dayDiff(proximo.due)<=3?' amber':'')+'"><span class="k">Próximo:</span> '+esc(proximo.name)+' · '+relDay(proximo.due)+'</span>');
+      if(totRec > 0) pills.push('<span class="pill green tnum"><span class="k">A receber</span> '+fmtShort(totRec - recebido)+(recebido>0?' <span class="k">(recebido '+fmtShort(recebido)+')</span>':'')+'</span>');
+      if(semValor) pills.push('<span class="pill amber">'+semValor+' fatura'+(semValor>1?'s':'')+' sem valor</span>');
+      if(pills.length) html += '<div class="pills stagger" style="--i:2">'+pills.join('')+'</div>';
+    }
+
+    // ---- filtros ----
+    var titulares = allTitulares();
+    var vf = state.vFilter;
+    html += '<div class="filters stagger" style="--i:3">'
+      + '<div class="seg" role="tablist">' + [['tudo','Tudo'],['pagar','Pagar'],['receber','Receber'],['cartoes','Cartões']].map(function(o){
+          return '<button type="button" role="tab" class="'+(vf===o[0]?'active':'')+'" data-action="vfilter" data-v="'+o[0]+'" aria-selected="'+(vf===o[0])+'">'+o[1]+'</button>'; }).join('') + '</div>'
+      + '<div class="chips">'
+      + (titulares.length > 1 ? '<button type="button" class="chip plain'+(!state.filterTitular?' active':'')+'" data-action="owner-chip" data-titular="">Todos</button>'
+        + titulares.map(function(t){ return '<button type="button" class="chip'+(state.filterTitular===t?' active':'')+'" data-action="owner-chip" data-titular="'+esc(t)+'">'+avatarHTML(t,'xs')+esc(t.split(' ')[0])+'</button>'; }).join('') : '')
+      + '<button type="button" class="chip plain sort" data-action="vsort" aria-label="Mudar ordem">↕ '+(state.vSort==='valor'?'Maior valor':'Data')+'</button>'
+      + '</div></div>';
+
+    var items = all.filter(function(it){
+      return vf==='tudo' || (vf==='pagar' && !it.isRec) || (vf==='receber' && it.isRec) || (vf==='cartoes' && it.kind==='invoice');
+    });
+    if(!items.length){
+      return html + '<div class="empty-state stagger" style="--i:4">'+ICONS.sparkle+'<h3>'+(all.length?'Nada com esse filtro':'Nada vence em '+MONTHS_PT[parseInt(p[1],10)-1])+'</h3>'
+        + '<div>'+(all.length?'Troque o filtro acima.':'Toque no + lá em cima para cadastrar uma conta fixa.')+'</div></div>';
+    }
+    var groups = { late:[], week:[], later:[], paid:[] };
+    items.forEach(function(it){
+      var n = dayDiff(it.due);
+      if(it.paid) groups.paid.push(it); else if(n < 0) groups.late.push(it); else if(n <= 7) groups.week.push(it); else groups.later.push(it);
+    });
+    var sorter = state.vSort === 'valor'
+      ? function(a,b){ return (b.value===null?-1:b.value) - (a.value===null?-1:a.value) || a.due-b.due; }
+      : function(a,b){ return a.due - b.due || (b.value||0) - (a.value||0); };
+    var allPaid = !groups.late.length && !groups.week.length && !groups.later.length;
+    var idx = 4;
+    [['late','Atrasados'],['week','Próximos 7 dias'],['later','Mais adiante'],['paid','Pagos e recebidos']].forEach(function(g){
+      var list = groups[g[0]]; if(!list.length) return;
+      list.sort(sorter);
+      var sumD = 0, sumR = 0; list.forEach(function(it){ if(it.isRec) sumR += it.value||0; else sumD += it.value||0; });
+      var meta = list.length + (sumD ? ' · '+fmtShort(sumD) : '') + (sumR ? ' · <span style="color:var(--green)">+'+fmtShort(sumR)+'</span>' : '');
+      var collapsible = g[0] === 'paid';
+      var collapsed = collapsible && !state.showPaid && !allPaid;
+      html += '<section class="group'+(g[0]==='late'?' late':'')+(collapsed?' collapsed':'')+'" data-group="'+g[0]+'">'
+        + (collapsible
+            ? '<button type="button" class="group-head" data-action="toggle-paid-group" aria-expanded="'+(!collapsed)+'"><span>'+g[1]+'<span class="chev">⌄</span></span><span class="meta tnum">'+meta+'</span></button>'
+            : '<div class="group-head"><span>'+g[1]+'</span><span class="meta tnum">'+meta+'</span></div>')
+        + '<div class="group-body"><div class="group-inner">' + list.map(function(it){ return rowHTML(it, Math.min(idx++, 14)); }).join('') + '</div></div></section>';
+    });
+    html += '<div class="foot-note">Toque numa linha para ver detalhes. Toque no círculo para marcar como pago: sai do Google Agenda na próxima atualização. Arraste para o lado para trocar de mês.</div>';
+    return html;
+  }
+
+  // ---------- CARTÕES ----------
+  function renderCardsList(){
+    var crds = state.cards.filter(function(c){ return passesOwnerFilter(c.titular); });
+    if(!crds.length){
+      return '<div class="empty-state stagger">'+ICONS.card+'<h3>Nenhum cartão ainda</h3><div>Toque no + lá em cima para cadastrar. O fechamento e o vencimento vão para a sua agenda.</div></div>';
+    }
+    var hoje = startOfToday();
+    var html = '<div class="cards-list">' + crds.map(function(c, i){
+      var key = 'card:'+c.id, open = !!state.expandedRows[key];
+      var prox = proximasDatasCartao(c, 3), p0 = prox[0];
+      var delKey = 'card:'+c.id, confirming = state.confirmingDeleteKey === delKey;
+      var status = '';
+      if(p0){
+        var fechou = p0.fecha.getTime() <= hoje.getTime(), val = invoiceValue(c, p0.ck), paga = invoicePaid(c, p0.ck);
+        if(paga) status = '<div class="st"><b style="color:var(--green)">Fatura de '+MONTHS_ABBR[parseCycleKey(p0.ck).month-1]+' paga</b><span>Vencia '+relDay(p0.vence)+'</span></div>';
+        else if(fechou) status = '<div class="st"><b>Fatura fechada'+(val!==null?' · <span class="tnum">'+fmtBRL(val)+'</span>':'')+'</b><span>Vence '+relDay(p0.vence)+' ('+longDate(p0.vence)+')</span></div>'
+          + '<button type="button" class="mini-btn" data-action="open-invoice-value" data-id="'+c.id+'" data-cycle="'+p0.ck+'">'+(val!==null?'Editar':'Informar valor')+'</button>';
+        else status = '<div class="st"><b>Fatura aberta</b><span>Fecha '+relDay(p0.fecha)+' · melhor dia de compra '+longDate(addDays(p0.fecha,1))+'</span></div>';
+      }
+      return '<div class="cc-wrap stagger'+(open?' open':'')+'" style="--i:'+i+'" data-key="'+key+'">'
+        + '<div class="cc" style="--c1:'+ownerColor(c.titular)+'" data-action="toggle-row" data-key="'+key+'" role="button" aria-expanded="'+open+'">'
+        +   '<div class="cc-top"><div><div class="cc-name">'+esc(c.name)+'</div><div class="cc-owner">'+esc(c.titular||'')+'</div></div><div class="cc-chip"></div></div>'
+        +   '<div class="cc-bottom"><div><small>Fecha</small><b>dia '+(c.closingDay||'-')+'</b></div><div><small>Vence</small><b>dia '+(c.dueDay||'-')+'</b></div></div>'
+        + '</div>'
+        + (status ? '<div class="cc-status glass">'+status+'</div>' : '')
+        + '<div class="row-more"><div class="row-more-inner"><div class="details">'
+        +   '<div class="inv-list">' + prox.map(function(q){
+              var v = invoiceValue(c, q.ck), pg = invoicePaid(c, q.ck), fe = q.fecha.getTime() <= hoje.getTime();
+              return '<div class="inv"><div><b>Fatura de '+MONTHS_PT[parseCycleKey(q.ck).month-1]+'</b><span>Fecha '+longDate(q.fecha)+' · vence '+longDate(q.vence)+'</span></div>'
+                + '<div style="text-align:right;">'+(pg?'<span class="badge paid">Paga</span>':(v!==null?'<b class="tnum">'+fmtBRL(v)+'</b>':(fe?'<span class="badge soon">Sem valor</span>':'')))+'</div></div>';
+            }).join('') + '</div>'
+        +   '<div class="actions"><button type="button" class="btn btn-small" data-action="edit-card" data-id="'+c.id+'">Editar cartão</button>'
+        +   '<button type="button" class="btn btn-small '+(confirming?'btn-danger':'')+'" style="'+(confirming?'':'color:var(--red)')+'" data-action="delete-card" data-id="'+c.id+'">'+(confirming?'Toque de novo para excluir':'Excluir')+'</button></div>'
+        + '</div></div></div></div>';
+    }).join('') + '</div>';
+    html += '<div class="foot-note">Toque no cartão para ver as próximas faturas. Na agenda aparecem o fechamento (sem lembrete) e o vencimento (com lembrete no dia anterior). Marque a fatura como paga na aba Vencimentos.</div>';
+    return html;
+  }
+
+  // ---------- AJUSTES ----------
+  function fmtBackupId(id){ var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(id||''); return m ? m[3]+'/'+m[2]+'/'+m[1]+' às '+m[4]+':'+m[5] : id; }
+  function msgHTML(msg, okRe){ return msg ? '<div class="'+(okRe.test(msg)?'settings-note':'err')+'" style="'+(okRe.test(msg)?'color:var(--green);':'')+'">'+esc(msg)+'</div>' : ''; }
+  function iosRow(icon, color, label, opts){
+    opts = opts || {};
+    return '<button type="button" class="ios-row'+(opts.danger?' danger':'')+'" '+(opts.attrs||'')+'>'
+      + '<span class="ios-ico" style="background:'+color+'">'+ICONS[icon]+'</span>'
+      + '<span class="ios-label">'+label+(opts.sub?'<small>'+opts.sub+'</small>':'')+'</span>'
+      + (opts.value ? '<span class="ios-value">'+opts.value+'</span>' : '')
+      + (opts.noChev ? '' : '<span class="ios-chev">›</span>') + '</button>';
+  }
+
+  function renderSettings(){
+    var me = state.me || { nome:'', usuario:'' };
+    var html = '<button type="button" class="profile-card glass stagger" data-action="open-modal" data-modal="profile">'+avatarHTML(me.nome,'lg')
+      + '<div style="flex:1;min-width:0;"><div class="pn">'+esc(me.nome)+'</div><div class="pu">@'+esc(me.usuario)+' · editar perfil</div></div><span class="ios-chev">›</span></button>';
+    html += '<div class="ios-title">Conta</div><div class="ios-group glass stagger" style="--i:1">'
+      + iosRow('lock', '#8E8E93', 'Trocar senha', { attrs:'data-action="open-modal" data-modal="password"' })
+      + '</div>';
+    html += '<div class="ios-title">Família</div><div class="ios-group glass stagger" style="--i:2">'
+      + iosRow('people', '#34C759', 'Pessoas com acesso', { value:String((state.users||[]).length), attrs:'data-action="open-modal" data-modal="people"' })
+      + iosRow('key', '#FF9F0A', 'Código da família', { sub:'Pedido para criar uma conta nova', attrs:'data-action="open-modal" data-modal="family-code"' })
+      + iosRow('palette', '#BF5AF2', 'Cores das pessoas', { attrs:'data-action="open-modal" data-modal="colors"' })
+      + '</div>';
+    html += '<div class="ios-title">Google Agenda</div><div class="ios-group glass stagger" style="--i:3">'
+      + iosRow('sync', '#0A84FF', 'Atualizar agenda agora', { sub: state.syncMsg ? esc(state.syncMsg) : 'Atualiza sozinha uma vez por dia', noChev:true, attrs:'data-action="sync-calendar"' })
+      + '</div>';
+    html += '<div class="ios-title">Dados</div><div class="ios-group glass stagger" style="--i:4">'
+      + iosRow('archive', '#64D2FF', 'Backups', { sub:'Cópia automática todo dia', attrs:'data-action="open-modal" data-modal="backups"' })
+      + '</div>';
+    html += '<div class="ios-group glass stagger" style="--i:5;margin-top:22px;">'
+      + iosRow('out', '#8E8E93', 'Sair deste aparelho', { noChev:true, attrs:'data-action="logout"' })
+      + iosRow('trash', '#FF453A', 'Apagar todos os dados', { danger:true, noChev:true, attrs:'data-action="open-modal" data-modal="reset"' })
+      + '</div>';
+    html += '<div class="foot-note">Os dados ficam na sua planilha do Google Sheets e só quem tem conta consegue ver. Cada aparelho fica conectado por até 180 dias.</div>';
+
+    // ---- janelas ----
+    html += modalHTML('profile', 'Perfil', '<form class="inline-form" data-form="profile">'
+      + '<div style="display:flex;justify-content:center;margin-bottom:4px;">'+avatarHTML(me.nome,'lg')+'</div>'
+      + '<div><label>Nome</label><input type="text" name="nome" required maxlength="40" value="'+esc(me.nome)+'"></div>'
+      + '<div><label>Usuário</label><input type="text" name="usuario" required autocapitalize="none" spellcheck="false" value="'+esc(me.usuario)+'"></div>'
+      + '<div><label>Minha cor</label><input type="color" name="cor" value="'+esc(state.titularColors[me.nome]||'#0A84FF')+'"></div>'
+      + '<div class="settings-note">Mudar o nome também troca o responsável nas suas contas e cartões.</div>'
+      + msgHTML(state.profileMsg, /^Salv/)
+      + '<div class="form-actions"><button type="submit" class="btn btn-primary">Salvar</button></div></form>');
+    html += modalHTML('password', 'Trocar senha', '<form class="inline-form" data-form="password">'
+      + '<div><label>Senha atual</label><input type="password" name="senhaAtual" required autocomplete="current-password"></div>'
+      + '<div><label>Nova senha</label><input type="password" name="novaSenha" required minlength="6" autocomplete="new-password"></div>'
+      + '<div><label>Repita a nova senha</label><input type="password" name="novaSenha2" required minlength="6" autocomplete="new-password"></div>'
+      + msgHTML(state.passwordMsg, /^Senha alterada/)
+      + '<div class="form-actions"><button type="submit" class="btn btn-primary">Trocar senha</button></div></form>');
+    html += modalHTML('people', 'Pessoas com acesso', '<div class="list">' + (state.users||[]).map(function(u){
+        var isMe = u.usuario === me.usuario;
+        return '<div class="list-item">'+avatarHTML(u.nome)+'<div class="li-main"><div class="li-title">'+esc(u.nome)+(isMe?' <span class="tag">você</span>':'')+'</div><div class="li-sub">@'+esc(u.usuario)+'</div></div>'
+          + (isMe ? '' : '<div class="li-actions"><button type="button" class="icon-btn" data-action="open-reset-user" data-id="'+esc(u.usuario)+'">Redefinir senha</button><button type="button" class="icon-btn danger" data-action="open-remove-user" data-id="'+esc(u.usuario)+'">Remover</button></div>') + '</div>';
+      }).join('') + '</div><div class="settings-note" style="margin-top:12px;">Para dar acesso a alguém: a pessoa abre o app, toca em <b>Criar conta</b> e usa o código da família.</div>');
+    html += modalHTML('family-code', 'Código da família', '<form class="inline-form" data-form="family-code">'
+      + '<div class="settings-note">É o código pedido para criar uma conta nova. Trocar não afeta quem já tem conta.</div>'
+      + '<div><label>Novo código</label><input type="password" name="novoCodigo" required minlength="6" autocomplete="new-password"></div>'
+      + '<div><label>Repita o novo código</label><input type="password" name="novoCodigo2" required minlength="6" autocomplete="new-password"></div>'
+      + '<div><label>Sua senha (para confirmar)</label><input type="password" name="senha" required autocomplete="current-password"></div>'
+      + msgHTML(state.codeMsg, /^Código alterado/)
+      + '<div class="form-actions"><button type="submit" class="btn btn-primary">Trocar código</button></div></form>');
+    html += modalHTML('colors', 'Cores das pessoas', '<div class="list">' + allTitulares().map(function(t){
+        return '<div class="list-item">'+avatarHTML(t)+'<div class="li-main"><div class="li-title">'+esc(t)+'</div></div>'
+          + '<input type="color" data-action="titular-color-change" data-titular="'+esc(t)+'" value="'+(state.titularColors[t]||'#0A84FF')+'" style="width:56px;"></div>';
+      }).join('') + '</div>');
+    var bks;
+    if(state.backups === 'loading' || state.backups === null) bks = '<div class="empty">Carregando...</div>';
+    else if(state.backups && state.backups.erro) bks = '<div class="empty">'+esc(state.backups.erro)+'</div>';
+    else if(!state.backups.length) bks = '<div class="empty">Nenhum backup ainda. O primeiro é feito no próximo salvamento.</div>';
+    else bks = '<div class="list">' + state.backups.map(function(bk){
+        return '<div class="list-item"><div class="li-main"><div class="li-title">'+esc(fmtBackupId(bk.id))+'</div><div class="li-sub">'+esc(bk.motivo)+(bk.quem?' · '+esc(bk.quem.replace(/ \(@.*\)$/,'')):'')+'<br>'+esc(bk.resumo)+'</div></div>'
+          + '<button type="button" class="icon-btn" data-action="open-restore" data-id="'+esc(bk.id)+'">Restaurar</button></div>';
+      }).join('') + '</div>';
+    html += modalHTML('backups', 'Backups', '<div class="settings-note" style="margin-bottom:12px;">Todo dia, no primeiro salvamento, o app guarda uma cópia de como os dados estavam. Também guarda antes de apagar tudo e antes de restaurar. Ficam os últimos 40.</div>' + bks);
+    html += modalHTML('reset', 'Apagar todos os dados?',
+      '<div style="font-size:15px;line-height:1.5;margin-bottom:12px;">Isso apaga <b>todas as contas fixas e cartões</b> dos dois aparelhos. Antes, o app guarda um backup (dá para voltar em Ajustes › Backups).</div>'
+      + '<label for="reset-confirm-input">Para confirmar, digite APAGAR</label>'
+      + '<input type="text" id="reset-confirm-input" autocomplete="off" placeholder="APAGAR">'
+      + '<div id="modal-msg" class="settings-note" style="color:var(--amber);margin-top:8px;min-height:16px;"></div>'
+      + '<div class="form-actions"><button type="button" class="btn btn-ghost" data-action="close-modal">Cancelar</button><button type="button" class="btn btn-danger" data-action="reset-confirm" disabled>Apagar tudo</button></div>');
+    var rb = Array.isArray(state.backups) ? state.backups.filter(function(x){ return x.id===state.restoreId; })[0] : null;
+    html += modalHTML('restore', 'Restaurar backup?',
+      '<div style="font-size:15px;line-height:1.5;margin-bottom:12px;">Os dados voltam a ficar como estavam em <b>'+esc(fmtBackupId(state.restoreId))+'</b>'+(rb?' ('+esc(rb.resumo)+')':'')+'. O que foi feito depois some dos dois aparelhos. Antes, o app guarda uma cópia de agora, então dá para desfazer.</div>'
+      + '<div id="modal-msg" class="settings-note" style="color:var(--amber);min-height:16px;"></div>'
+      + '<div class="form-actions"><button type="button" class="btn btn-ghost" data-action="close-modal">Cancelar</button><button type="button" class="btn btn-primary" data-action="restore-confirm">Restaurar</button></div>');
+    var alvo = state.removeUser ? nomeDe(state.removeUser) : '';
+    html += modalHTML('reset-user', 'Redefinir senha de '+alvo,
+      state.tempPass
+        ? '<div style="font-size:15px;">Senha temporária de <b>'+esc(alvo)+'</b> (@'+esc(state.removeUser)+'):</div>'
+          + '<div class="temp-pass tnum">'+esc(state.tempPass)+'</div>'
+          + '<div class="settings-note" style="margin-bottom:8px;">Passe essa senha para a pessoa. Ao entrar, o app pede para ela criar uma nova. Esta senha não aparece de novo depois que você fechar.</div>'
+          + '<div class="form-actions"><button type="button" class="btn btn-ghost" data-action="copy-temp-pass">Copiar</button><button type="button" class="btn btn-primary" data-action="close-modal">Fechar</button></div>'
+        : '<div style="font-size:15px;line-height:1.5;margin-bottom:12px;">O app cria uma <b>senha temporária</b> para <b>'+esc(alvo)+'</b>. A senha antiga para de funcionar e os aparelhos dessa pessoa são desconectados.</div>'
+          + '<label for="reset-user-pass">Confirme com a SUA senha</label><input type="password" id="reset-user-pass" autocomplete="current-password">'
+          + '<div id="modal-msg" class="err" style="margin-top:8px;min-height:16px;"></div>'
+          + '<div class="form-actions"><button type="button" class="btn btn-ghost" data-action="close-modal">Cancelar</button><button type="button" class="btn btn-primary" data-action="reset-user-confirm">Gerar senha</button></div>');
+    html += modalHTML('remove-user', 'Remover acesso?',
+      '<div style="font-size:15px;line-height:1.5;margin-bottom:12px;"><b>'+esc(alvo)+'</b> não vai mais conseguir entrar, e os aparelhos dessa pessoa são desconectados. Os dados não são apagados.</div>'
+      + '<label for="remove-user-pass">Confirme com a SUA senha</label><input type="password" id="remove-user-pass" autocomplete="current-password">'
+      + '<div id="modal-msg" class="err" style="margin-top:8px;min-height:16px;"></div>'
+      + '<div class="form-actions"><button type="button" class="btn btn-ghost" data-action="close-modal">Cancelar</button><button type="button" class="btn btn-danger" data-action="remove-user-confirm">Remover</button></div>');
+    return html;
+  }
+
+  // ---------- render ----------
   function render(){
     var root = document.getElementById('app');
-    var oldModal = document.querySelector('.modal-backdrop');
-    var modalScroll = oldModal ? oldModal.scrollTop : 0;
-    root.innerHTML = sidebarHTML() + headerHTML() + '<main>' + sectionRenderers[state.tab]() + '</main>';
-    var newModal = document.querySelector('.modal-backdrop');
-    if(newModal) newModal.scrollTop = modalScroll;
+    var oldBox = document.querySelector('.modal-box');
+    var boxScroll = oldBox ? oldBox.scrollTop : 0;
+    var keepBox = !!oldBox && state.modal === lastModalRendered;
+    modalEntering = !!state.modal && state.modal !== lastModalRendered;
+    var anim = state.anim; state.anim = null;
+    if(reducedMotion()) anim = null;
+    root.innerHTML = headerHTML() + '<main class="'+(anim?'anim-'+anim:'')+'">' + sectionRenderers[state.tab]() + '</main>' + fabHTML() + tabbarHTML();
+    lastModalRendered = state.modal;
+    var newBox = document.querySelector('.modal-box');
+    if(newBox && keepBox) newBox.scrollTop = boxScroll;
     document.body.style.overflow = state.modal ? 'hidden' : '';
-    drawCharts();
+    afterRender();
   }
+  function afterRender(){
+    var ring = document.getElementById('ring-fg');
+    if(ring){
+      var target = parseFloat(ring.getAttribute('data-off'));
+      requestAnimationFrame(function(){ requestAnimationFrame(function(){ ring.style.strokeDashoffset = target; }); });
+      lastRingOff = target;
+    }else{ lastRingOff = null; }
+    var amt = document.getElementById('hero-amount');
+    if(amt){
+      var to = parseFloat(amt.getAttribute('data-value')), from = lastHero;
+      lastHero = to;
+      if(from !== null && from !== to && !reducedMotion()){
+        var t0 = performance.now(), dur = 600;
+        (function step(t){
+          var k = Math.min(1, (t - t0)/dur), e = 1 - Math.pow(1-k, 3);
+          if(!document.body.contains(amt)) return;
+          amt.textContent = fmtBRL(from + (to-from)*e);
+          if(k < 1) requestAnimationFrame(step);
+        })(t0);
+      }
+    }else{ lastHero = null; }
+  }
+  window.addEventListener('scroll', function(){ document.body.classList.toggle('scrolled', window.scrollY > 12); }, { passive:true });
+
+  // arrastar para o lado troca o mes (aba Vencimentos)
+  (function(){
+    var sx = null, sy = null, st = 0;
+    document.addEventListener('touchstart', function(e){
+      if(state.tab !== 'bills' || state.modal || !e.target.closest('main')) { sx = null; return; }
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now();
+    }, { passive:true });
+    document.addEventListener('touchend', function(e){
+      if(sx === null) return;
+      var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+      sx = null;
+      if(Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy)*1.6 && Date.now() - st < 600){
+        state.billsMonth = shiftMonth(state.billsMonth, dx < 0 ? 1 : -1);
+        state.anim = dx < 0 ? 'left' : 'right'; render();
+      }
+    }, { passive:true });
+  })();
+
+  function renderLogin(msg, mode){
+    mode = mode || 'entrar';
+    var criar = mode === 'criar';
+    var html = '<div class="auth"><div class="auth-logo">'+ICONS.cal+'</div><h1>JETRO</h1><p class="sub">Contas fixas, cartões e agenda da casa</p>'
+      + '<div class="card-glass glass"><div class="seg">'
+      + '<button type="button" class="'+(criar?'':'active')+'" data-action="login-mode" data-mode="entrar">Entrar</button>'
+      + '<button type="button" class="'+(criar?'active':'')+'" data-action="login-mode" data-mode="criar">Criar conta</button></div>';
+    if(!criar){
+      html += '<form class="inline-form" data-form="login">'
+        + '<div><label>Usuário</label><input type="text" name="usuario" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex.: gui.silva" autofocus></div>'
+        + '<div><label>Senha</label><input type="password" name="senha" required autocomplete="current-password"></div>'
+        + (msg ? '<div class="err">'+esc(msg)+'</div>' : '')
+        + '<div class="form-actions"><button type="submit" class="btn btn-primary" style="max-width:none;">Entrar</button></div></form>';
+    }else{
+      html += '<form class="inline-form" data-form="signup">'
+        + '<div><label>Seu nome</label><input type="text" name="nome" required maxlength="40" placeholder="ex.: Guilherme"></div>'
+        + '<div class="settings-note" style="margin-top:-6px;">Use o mesmo nome que já aparece como responsável, para manter cores e filtros.</div>'
+        + '<div><label>Usuário (para entrar)</label><input type="text" name="usuario" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex.: gui.silva"></div>'
+        + '<div class="form-row"><div><label>Senha</label><input type="password" name="senha" required minlength="6" autocomplete="new-password"></div>'
+        + '<div><label>Repita a senha</label><input type="password" name="senha2" required minlength="6" autocomplete="new-password"></div></div>'
+        + '<div><label>Código da família</label><input type="password" name="codigo" required autocomplete="off"></div>'
+        + (msg ? '<div class="err">'+esc(msg)+'</div>' : '')
+        + '<div class="form-actions"><button type="submit" class="btn btn-primary" style="max-width:none;">Criar conta e entrar</button></div></form>';
+    }
+    html += '</div></div>';
+    document.body.style.overflow = '';
+    document.getElementById('app').innerHTML = html;
+  }
+
+  var sectionRenderers = { overview:renderOverview, vencimentos:renderVencimentos, transactions:renderTransactions, accounts:renderAccounts, cards:renderCards, bills:renderBills, report:renderReport, settings:renderSettings };
 
   function setExportStatus(msg){ var el = document.getElementById('export-status'); if(el) el.textContent = msg; }
   function exportImage(){
@@ -1690,17 +2090,46 @@
     if(action==='toggle-nav'){ state.navOpen = !state.navOpen; render(); return; }
     if(action==='close-nav'){ state.navOpen = false; render(); return; }
     if(action==='go-tab'){
-      state.tab=btn.dataset.tab; state.navOpen=false; state.profileMsg=''; state.passwordMsg=''; state.codeMsg=''; state.syncMsg=''; state.editing={type:null,id:null,transferId:null}; state.modal=null;
+      state.tab=btn.dataset.tab; state.navOpen=false; state.anim='fade'; state.modalBack=null; window.scrollTo(0,0); state.profileMsg=''; state.passwordMsg=''; state.codeMsg=''; state.syncMsg=''; state.editing={type:null,id:null,transferId:null}; state.modal=null;
       state.confirmingDeleteKey=null; state.txDraft=freshTxDraft(); state.billDraft=freshBillDraft();
       state.payingCycle=null; state.launchingBillId=null; state.openBillMenu=null; render(); return;
     }
     if(action==='modal-noop') return;
     if(action==='login-mode'){ renderLogin('', btn.dataset.mode); return; }
+    if(action==='open-password'){ state.tab='settings'; state.modal='password'; state.passwordMsg=''; render(); return; }
+    if(action==='toast-undo'){ var undoFn = toastUndo; toastUndo = null; hideToast(); if(undoFn) undoFn(); return; }
+    if(action==='toggle-row'){
+      var rk = btn.dataset.key; state.expandedRows[rk] = !state.expandedRows[rk];
+      var holder = btn.closest('.row, .cc-wrap');
+      if(holder){ holder.classList.toggle('open', !!state.expandedRows[rk]); btn.setAttribute('aria-expanded', String(!!state.expandedRows[rk])); }
+      return;
+    }
+    if(action==='check-row'){
+      var pk = btn.dataset.key, pnome = btn.dataset.name, prec = btn.dataset.rec === '1';
+      var prow = btn.closest('.row');
+      if(prow && prow.classList.contains('checking')) return;
+      if(btn.classList.contains('on')){ togglePaidKey(pk); return; }
+      try{ if(navigator.vibrate) navigator.vibrate(12); }catch(err){}
+      var finishPaid = function(){ togglePaidKey(pk); showToast(pnome + (prec ? ' marcado como recebido' : ' marcado como pago'), function(){ togglePaidKey(pk); }); };
+      if(prow && !reducedMotion()){ prow.classList.add('checking'); setTimeout(finishPaid, 650); } else finishPaid();
+      return;
+    }
+    if(action==='vfilter'){ state.vFilter = btn.dataset.v; render(); return; }
+    if(action==='vsort'){ state.vSort = state.vSort === 'valor' ? 'data' : 'valor'; render(); return; }
+    if(action==='owner-chip'){ state.filterTitular = btn.dataset.titular; persist(); render(); return; }
+    if(action==='toggle-paid-group'){
+      state.showPaid = !state.showPaid;
+      var grp = btn.closest('.group'); if(grp){ grp.classList.toggle('collapsed', !state.showPaid); btn.setAttribute('aria-expanded', String(state.showPaid)); }
+      return;
+    }
     if(action==='cancel-edit' || action==='close-modal'){ closeModal(); return; }
     if(action==='open-modal'){
       var mt = btn.dataset.modal;
       if(state.editing.type){ state.editing={type:null,id:null,transferId:null}; state.txDraft=freshTxDraft(); state.billDraft=freshBillDraft(); }
-      state.modal = mt; state.confirmingDeleteKey = null; render();
+      state.modal = mt; state.confirmingDeleteKey = null; state.modalBack = null;
+      if(mt==='profile') state.profileMsg=''; if(mt==='password') state.passwordMsg=''; if(mt==='family-code') state.codeMsg='';
+      if(mt==='backups'){ loadBackups(); return; }
+      render();
       if(mt==='reset'){ var ri = document.getElementById('reset-confirm-input'); if(ri) ri.focus(); }
       return;
     }
@@ -1721,7 +2150,7 @@
       var runSync = function(){
         state.syncMsg = 'Atualizando a agenda...'; render();
         api('sincronizar').then(function(res){
-          if(res && res.ok) state.syncMsg = 'Agenda atualizada (' + res.eventos + ' eventos nos próximos 60 dias).';
+          if(res && res.ok){ state.syncMsg = 'Atualizada agora · ' + res.eventos + ' eventos nos próximos 60 dias'; showToast('Agenda atualizada'); }
           else if(handleApiError(res||{})) return;
           else state.syncMsg = 'Erro ao atualizar a agenda' + (res && res.detalhe ? ': ' + res.detalhe : '.');
           render();
@@ -1731,7 +2160,7 @@
       if(saveTimer || saving){ clearTimeout(saveTimer); saveTimer = null; state.syncMsg = 'Salvando...'; render(); doSave().then(runSync); } else runSync();
       return;
     }
-    if(action==='open-restore'){ state.restoreId = btn.dataset.id; state.modal = 'restore'; render(); return; }
+    if(action==='open-restore'){ state.restoreId = btn.dataset.id; state.modalBack = 'backups'; state.modal = 'restore'; render(); return; }
     if(action==='restore-confirm'){ doRestore(); return; }
     if(action==='toggle-bill-menu'){ state.openBillMenu = (state.openBillMenu===btn.dataset.id) ? null : btn.dataset.id; render(); return; }
     if(action==='venc-month-prev' || action==='venc-month-next'){
@@ -1741,6 +2170,7 @@
     if(action==='venc-month-today'){ state.vencimentosMonth = currentMonthKey(); render(); return; }
     if(action==='venc-month-all'){ state.vencimentosMonth = 'todos'; render(); return; }
     if(action==='bills-month-prev' || action==='bills-month-next' || action==='bills-month-today'){
+      state.anim = action==='bills-month-prev' ? 'right' : (action==='bills-month-next' ? 'left' : (state.billsMonth > currentMonthKey() ? 'right' : 'left'));
       state.billsMonth = action==='bills-month-today' ? currentMonthKey() : shiftMonth(state.billsMonth, action==='bills-month-prev' ? -1 : 1);
       state.launchingBillId = null; state.openBillMenu = null; render(); return;
     }
@@ -1788,8 +2218,8 @@
     if(action==='cancel-launch'){ state.launchingBillId = null; render(); return; }
     if(action==='refresh-now'){ refreshNow(); return; }
     if(action==='logout'){ api('sair').catch(function(){}); setToken(''); baseSnapshot = null; state.me = null; renderLogin(); return; }
-    if(action==='open-remove-user'){ state.removeUser = btn.dataset.id; state.modal = 'remove-user'; render(); var rp = document.getElementById('remove-user-pass'); if(rp) rp.focus(); return; }
-    if(action==='open-reset-user'){ state.removeUser = btn.dataset.id; state.tempPass = null; state.modal = 'reset-user'; render(); var up = document.getElementById('reset-user-pass'); if(up) up.focus(); return; }
+    if(action==='open-remove-user'){ state.removeUser = btn.dataset.id; state.modalBack = 'people'; state.modal = 'remove-user'; render(); var rp = document.getElementById('remove-user-pass'); if(rp) rp.focus(); return; }
+    if(action==='open-reset-user'){ state.removeUser = btn.dataset.id; state.tempPass = null; state.modalBack = 'people'; state.modal = 'reset-user'; render(); var up = document.getElementById('reset-user-pass'); if(up) up.focus(); return; }
     if(action==='reset-user-confirm'){
       var upass = (document.getElementById('reset-user-pass')||{}).value || '';
       if(!upass){ setModalMsg('Digite a sua senha.'); return; }
@@ -1810,7 +2240,7 @@
       if(!rpass){ setModalMsg('Digite a sua senha.'); return; }
       setModalMsg('Removendo...');
       api('removerUsuario', { usuario: state.removeUser, senha: rpass }).then(function(res){
-        if(res && res.ok){ state.users = res.usuarios || state.users; state.modal = null; state.removeUser = null; render(); }
+        if(res && res.ok){ state.users = res.usuarios || state.users; state.modal = 'people'; state.modalBack = null; state.removeUser = null; render(); showToast('Acesso removido'); }
         else if(!handleApiError(res||{})) setModalMsg(errMsg(res && res.erro));
       }).catch(function(){ setModalMsg('Sem conexão.'); });
       return;
@@ -1914,9 +2344,15 @@
   }
 
   function closeModal(){
-    // se estava editando, descarta; se era um item novo, guarda o rascunho para nao perder o que foi digitado
-    if(state.editing.type){ state.editing={type:null,id:null,transferId:null}; state.txDraft=freshTxDraft(); state.billDraft=freshBillDraft(); }
-    state.modal = null; state.openBillMenu = null; state.tempPass = null; render();
+    var finish = function(){
+      if(state.editing.type){ state.editing={type:null,id:null,transferId:null}; state.txDraft=freshTxDraft(); state.billDraft=freshBillDraft(); }
+      var back = state.modalBack; state.modalBack = null;
+      state.modal = back || null; state.openBillMenu = null;
+      if(!back){ state.tempPass = null; state.invoiceEdit = null; }
+      render();
+    };
+    var bd = document.querySelector('.modal-backdrop');
+    if(bd && !reducedMotion() && !bd.classList.contains('leaving')){ bd.classList.add('leaving'); setTimeout(finish, 190); } else finish();
   }
   document.addEventListener('keydown', function(e){ if(e.key==='Escape' && state.modal) closeModal(); });
 
@@ -1949,7 +2385,7 @@
     clearTimeout(saveTimer); saveTimer = null; // descarta alteracao pendente deste aparelho
     api('restaurar', { id:id }).then(function(res){
       if(!res || !res.ok){ setModalMsg('Não foi possível restaurar' + (res && res.erro ? ' ('+res.erro+')' : '') + '.'); if(b) b.disabled = false; return; }
-      state.modal = null; state.backups = null; saveFailed = false;
+      state.modal = null; state.modalBack = null; state.backups = null; saveFailed = false;
       loadState().then(function(){ setSaveStatus('Backup restaurado'); });
     }).catch(function(){ setModalMsg('Sem conexão.'); if(b) b.disabled = false; });
   }
